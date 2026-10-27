@@ -33,11 +33,14 @@
 ## Milestone 2 — Scan-to-cart
 - [x] Implement and test Camera + Gallery capture on Android in Expo Go (user confirmed)
 - [x] Persist private product photos in Supabase Storage with per-owner policies and item snapshots
-- [ ] Temporary scan uploads with an image-processing Edge Function
-- [ ] Structured product extraction and price validation
+- [x] Deploy authenticated cloud Edge Function for transient in-memory image analysis (no scan upload persistence)
+- [ ] Validate paid provider response with securely configured key and real image tests
+- [x] Implement structured name, unit price and category suggestions with strict validation and manual review
+- [x] Add offline category inference for manually entered product names
+- [x] Add per-user hosted quota (10 attempts per UTC day)
 - [x] Photo preview with manual product-name, price and category entry before cart
 - [x] Thumbnail in cart, Home and History; branded placeholder for items without photos
-- [ ] AI-derived multi-item review and correction
+- [ ] Multi-item AI result selection and review (currently flags ambiguous multiple products and leaves price blank)
 - [ ] Define object cleanup and retention policy for orphaned photos
 - [x] Verify a photo upload is associated with a hosted cart item; private bucket and RLS photo access checks pass
 - [x] Validate photo remains attached after checkout and appears in History after Expo Go restart (user confirmed; hosted purchase image verified)

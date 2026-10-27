@@ -100,3 +100,13 @@ Photo uploads go to private hosted Supabase Storage, **not** a local Supabase se
 - Supabase Cloud audit confirmed one privately uploaded photo linked to a cart item, plus another manual cart item with no photo.
 - Owner-only read access confirmed: the first account can view its photo, the second account cannot. The bucket is private.
 - The camera-permission denial flow, checkout + History image retention and orphan cleanup remain to be verified separately.
+
+## AI recognition setup and QA
+- See [AI_SCANNING.md](AI_SCANNING.md) for the separately billed OpenAI API key in **Supabase Cloud** Edge Function secrets.
+- With `OPENAI_API_KEY` missing, photo selection may show "AI recognition is not enabled yet"; all manual entry, offline category hints, photo uploads and checkout remain available.
+- With the key enabled, select a price-label image and verify auto-populated **name, price and category**; check that the photo is still reviewed before Add.
+- Test a product with *no visible price*: price must remain empty.
+- Test several products in one frame: the price must not be invented or automatically taken from an unrelated product.
+- Test manually typed "milk", "shampoo", and "detergent" without photos for category hints; verify touching a category chip overrides hints.
+- Test user typing during recognition: delayed AI output must not overwrite the edited value.
+- Test second account's independent quota and 10-request daily cap (do not repeatedly burn paid credits for this test; use test/mocked responses in a nonproduction environment).

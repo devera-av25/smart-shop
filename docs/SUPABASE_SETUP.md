@@ -113,3 +113,11 @@ This migration has already been applied remotely. **Do not reapply it**. It is s
 - User confirmed photographed purchase image displays in History after restarting Expo Go.
 - Read-only hosted SQL verification found a completed purchase item with a non-null `image_path` matching an existing object in private `product-photos` Storage.
 - This completes photo persistence through checkout. Other outstanding tasks include camera-denial fallback, orphan cleanup/retention, and AI extraction.
+
+## AI product-recognition service
+
+The hosted `analyze-product` Edge Function was deployed to **shop-mart** with `verify_jwt = true`. It checks the signed-in account, processes a transient compressed image through the optional paid provider, and returns a structured suggestion. The key is **never** passed to Expo.
+
+Applied migration `20261027100505_ai_scan_daily_quota`: private per-account daily usage records and a user-scoped quota RPC. The function returns a 503 manual-entry fallback if `OPENAI_API_KEY` has not been configured. No billable OpenAI request happens in that state.
+
+See [AI_SCANNING.md](AI_SCANNING.md). **Do not reapply** either already deployed migration.
