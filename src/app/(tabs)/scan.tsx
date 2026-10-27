@@ -1,14 +1,18 @@
 import { useState } from 'react';
 import { router } from 'expo-router';
 import { Alert, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
-import { Card, PrimaryButton, Screen, SectionTitle, ui } from '@/components/ui';
+import { Card, PrimaryButton, Screen, SectionTitle, useUI } from '@/components/ui';
 import { parsePhpToMinor } from '@/features/shopping/calculations';
 import { useShop } from '@/features/shopping/ShopContext';
-import { colors } from '@/theme';
+import { useAppTheme } from '@/theme-provider';
+import { type Palette } from '@/theme';
 
 const categories = ['Groceries', 'Dairy', 'Household', 'Personal care', 'Other'];
 
 export default function AddProductScreen() {
+  const ui = useUI();
+  const { colors } = useAppTheme();
+  const styles = makeStyles(colors);
   const { addItem } = useShop();
   const [name, setName] = useState('');
   const [price, setPrice] = useState('');
@@ -50,7 +54,7 @@ export default function AddProductScreen() {
           accessibilityLabel="Product name"
           style={ui.input}
           placeholder="e.g. Fresh milk 1L"
-          placeholderTextColor="#8B9990"
+          placeholderTextColor={colors.placeholder}
           value={name}
           onChangeText={setName}
           maxLength={100}
@@ -61,7 +65,7 @@ export default function AddProductScreen() {
           style={ui.input}
           keyboardType="decimal-pad"
           placeholder="e.g. 110.50"
-          placeholderTextColor="#8B9990"
+          placeholderTextColor={colors.placeholder}
           value={price}
           onChangeText={setPrice}
         />
@@ -83,7 +87,7 @@ export default function AddProductScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const makeStyles = (colors: Palette) => StyleSheet.create({
   placeholder: { borderRadius: 14, padding: 20, alignItems: 'center', backgroundColor: colors.background, gap: 8 },
   camera: { fontSize: 30 },
   placeholderTitle: { color: colors.ink, fontWeight: '800', fontSize: 15, textAlign: 'center' },

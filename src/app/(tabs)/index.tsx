@@ -1,72 +1,118 @@
 import { router } from 'expo-router';
-import { StyleSheet, Text, View } from 'react-native';
-import { Card, PrimaryButton, ProgressBar, Screen, SectionTitle, ui } from '@/components/ui';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { BrandMark, Card, ProgressBar, Screen, SectionTitle, useUI } from '@/components/ui';
 import { formatPhp, percentageUsed, remainingMinor } from '@/features/shopping/calculations';
 import { useShop } from '@/features/shopping/ShopContext';
-import { colors } from '@/theme';
+import { useAppTheme } from '@/theme-provider';
+import { type Palette } from '@/theme';
 
 export default function HomeScreen() {
+  const ui = useUI();
+  const { colors } = useAppTheme();
+  const styles = makeStyles(colors);
   const { budgetMinor, spentMinor, estimatedMinor, cart, purchases } = useShop();
   const actualRemaining = remainingMinor(budgetMinor, spentMinor);
   const projectedRemaining = remainingMinor(budgetMinor, spentMinor, estimatedMinor);
+  const over = actualRemaining < 0;
+  const afterOver = projectedRemaining < 0;
 
   return (
     <Screen>
-      <View style={styles.heading}>
-        <View>
-          <Text style={ui.kicker}>SMART SHOP</Text>
-          <Text style={ui.title}>Shop smarter.</Text>
-          <Text style={ui.subtitle}>Stay in control of your spending.</Text>
+      <View style={styles.masthead}>
+        <View style={styles.brand}>
+          <BrandMark compact />
+          <View>
+            <Text style={styles.brandTitle}>smart<Text style={{ color: colors.primary }}>shop</Text></Text>
+            <Text style={styles.brandTag}>BETTER BUDGETS, BETTER BUYS.</Text>
+          </View>
         </View>
-        <View style={styles.demoBadge}><Text style={styles.demoText}>DEMO</Text></View>
+        <Pressable accessibilityRole="button" accessibilityLabel="Appearance settings" onPress={() => router.push('/settings')}
+          style={styles.settingsButton}>
+          <Text style={styles.settingsSymbol}>◐</Text>
+        </Pressable>
       </View>
-      <Card style={styles.hero}>
-        <View style={ui.row}>
-          <Text style={styles.heroEyebrow}>OVERALL BUDGET</Text>
-          <Text style={styles.editLink} onPress={() => router.push('/budget')}>Edit budget ›</Text>
+
+      <View style={styles.intro}>
+        <Text style={ui.title}>Shopping, sorted.</Text>
+        <Text style={ui.subtitle}>Your money has places to go. Make every peso count.</Text>
+      </View>
+
+      <View style={styles.hero}>
+        <View style={styles.heroHeader}>
+          <Text style={styles.heroEyebrow}>YOUR BUDGET HEADROOM</Text>
+          <View style={styles.statusPill}>
+            <View style={[styles.statusDot, over && { backgroundColor: colors.danger }]} />
+            <Text style={styles.statusLabel}>{over ? 'OVER LIMIT' : 'ON TRACK'}</Text>
+          </View>
         </View>
-        <Text style={styles.heroAmount}>{formatPhp(actualRemaining)}</Text>
-        <Text style={styles.heroHint}>Remaining after completed purchases</Text>
-        <ProgressBar fraction={percentageUsed(spentMinor, budgetMinor) / 100} danger={actualRemaining < 0} />
-        <View style={ui.row}>
-          <Text style={styles.heroHint}>{formatPhp(spentMinor)} spent</Text>
-          <Text style={styles.heroHint}>{formatPhp(budgetMinor)} budget</Text>
+        <Text style={styles.heroAmount} numberOfLines={1} adjustsFontSizeToFit>
+          {formatPhp(actualRemaining)}
+        </Text>
+        <Text style={styles.heroHint}>Available after completed purchases</Text>
+        <View style={styles.heroRule} />
+        <ProgressBar fraction={percentageUsed(spentMinor, budgetMinor) / 100} danger={over} onHero />
+        <View style={styles.heroBottom}>
+          <View>
+            <Text style={styles.heroMiniLabel}>SPENT SO FAR</Text>
+            <Text style={styles.heroMiniAmount}>{formatPhp(spentMinor)}</Text>
+          </View>
+          <Pressable accessibilityRole="button" accessibilityLabel="Edit overall budget"
+            onPress={() => router.push('/budget')} style={styles.budgetEdit}>
+            <Text style={styles.budgetEditText}>Limit {formatPhp(budgetMinor)}  ↗</Text>
+          </Pressable>
         </View>
-      </Card>
+      </View>
+
       <View style={styles.duo}>
         <View style={styles.stat}>
-          <Text style={styles.statIcon}>🛒</Text>
-          <Text style={ui.label}>Active cart</Text>
-          <Text style={styles.statValue}>{formatPhp(estimatedMinor)}</Text>
-          <Text style={ui.label}>{cart.length} distinct items</Text>
+          <Text style={styles.statMarker}>01  /  IN YOUR CART</Text>
+          <Text style={styles.statValue} numberOfLines={1} adjustsFontSizeToFit>
+            {formatPhp(estimatedMinor)}
+          </Text>
+          <Text style={ui.label}>{cart.length} unique items · Not spent yet</Text>
         </View>
         <View style={styles.stat}>
-          <Text style={styles.statIcon}>◎</Text>
-          <Text style={ui.label}>After planned cart</Text>
-          <Text style={[styles.statValue, projectedRemaining < 0 && { color: colors.danger }]}>
+          <Text style={styles.statMarker}>02  /  AFTER CHECKOUT</Text>
+          <Text style={[styles.statValue, afterOver && { color: colors.danger }]} numberOfLines={1} adjustsFontSizeToFit>
             {formatPhp(projectedRemaining)}
           </Text>
-          <Text style={ui.label}>{projectedRemaining < 0 ? 'Over budget' : 'Projected remainder'}</Text>
+          <Text style={ui.label}>{afterOver ? 'Above planned budget' : 'Projected amount left'}</Text>
         </View>
       </View>
-      <Card>
-        <SectionTitle>Ready to shop?</SectionTitle>
-        <Text style={ui.subtitle}>Add products to your cart and see the budget impact instantly.</Text>
-        <PrimaryButton label="Add a product" onPress={() => router.navigate('/scan')} />
-        <PrimaryButton label="View active cart" secondary onPress={() => router.navigate('/cart')} />
-      </Card>
-      <View style={ui.row}>
-        <SectionTitle>Recent purchases</SectionTitle>
-        <Text style={styles.editLink} onPress={() => router.navigate('/history')}>View all ›</Text>
+
+      <View style={styles.actionPanel}>
+        <View style={{ flex: 1, gap: 6 }}>
+          <Text style={styles.actionTag}>THE SMART MOVE</Text>
+          <Text style={styles.actionTitle}>Add it. Count it. Own it.</Text>
+          <Text style={styles.actionDescription}>See the impact before you pay.</Text>
+        </View>
+        <Pressable accessibilityRole="button" accessibilityLabel="Add a product"
+          style={styles.actionButton} onPress={() => router.navigate('/scan')}>
+          <Text style={styles.actionButtonText}>＋</Text>
+        </Pressable>
       </View>
+
+      <View style={ui.row}>
+        <SectionTitle>Recent spending</SectionTitle>
+        <Pressable accessibilityRole="button" onPress={() => router.navigate('/history')}>
+          <Text style={styles.link}>View history ↗</Text>
+        </Pressable>
+      </View>
+
       {purchases.length === 0 ? (
         <Card>
-          <Text style={ui.subtitle}>Nothing purchased yet. Complete a checkout to start your spending history.</Text>
+          <View style={styles.emptyRow}>
+            <Text style={styles.emptyIcon}>◎</Text>
+            <View style={{ flex: 1, gap: 4 }}>
+              <Text style={styles.emptyTitle}>A clean slate.</Text>
+              <Text style={ui.subtitle}>Check out your first cart to start tracking actual spending.</Text>
+            </View>
+          </View>
         </Card>
       ) : purchases.slice(0, 2).map((purchase) => (
         <Card key={purchase.id}>
           <View style={ui.row}>
-            <View>
+            <View style={{ gap: 4 }}>
               <Text style={styles.purchaseTitle}>Shopping purchase</Text>
               <Text style={ui.label}>{new Date(purchase.purchasedAt).toLocaleDateString()} · {purchase.items.length} items</Text>
             </View>
@@ -74,27 +120,63 @@ export default function HomeScreen() {
           </View>
         </Card>
       ))}
-      <Text style={styles.footer}>Local demo: sample cart and changes reset when the app restarts. Supabase sync comes next.</Text>
+
+      <Text style={styles.footer}>EARLY ACCESS  /  Shopping information currently lives on this device's running session.</Text>
     </Screen>
   );
 }
 
-const styles = StyleSheet.create({
-  heading: { flexDirection: 'row', alignItems: 'flex-start', justifyContent: 'space-between', gap: 10 },
-  demoBadge: { backgroundColor: colors.surfaceMuted, paddingHorizontal: 10, paddingVertical: 6, borderRadius: 9 },
-  demoText: { fontSize: 10, color: colors.primaryDeep, fontWeight: '900', letterSpacing: 1 },
-  hero: { backgroundColor: colors.primaryDeep, borderColor: colors.primaryDeep },
-  heroEyebrow: { fontSize: 11, color: '#D4F0E0', fontWeight: '800', letterSpacing: 1.5 },
-  heroAmount: { fontSize: 35, fontWeight: '800', color: '#fff', letterSpacing: -1 },
-  heroHint: { fontSize: 12, color: '#DAF3E4' },
-  editLink: { color: colors.primary, fontWeight: '700', fontSize: 13 },
-  duo: { flexDirection: 'row', gap: 10 },
-  stat: {
-    flex: 1, padding: 15, backgroundColor: '#fff',
-    borderColor: colors.border, borderWidth: 1, borderRadius: 18, gap: 7,
+const makeStyles = (colors: Palette) => StyleSheet.create({
+  masthead: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
+  brand: { flexDirection: 'row', gap: 10, alignItems: 'center' },
+  brandTitle: { color: colors.ink, fontSize: 21, fontWeight: '900', letterSpacing: -1.2, lineHeight: 25 },
+  brandTag: { color: colors.muted, fontSize: 8, letterSpacing: 1.25, fontWeight: '800' },
+  settingsButton: {
+    width: 43, height: 43, borderRadius: 15, borderWidth: 1, borderColor: colors.border,
+    backgroundColor: colors.surface, alignItems: 'center', justifyContent: 'center',
   },
-  statIcon: { fontSize: 21 },
-  statValue: { fontSize: 19, fontWeight: '800', color: colors.ink },
-  purchaseTitle: { fontWeight: '800', color: colors.ink, fontSize: 14 },
-  footer: { color: colors.muted, fontSize: 12, lineHeight: 18, textAlign: 'center' },
+  settingsSymbol: { color: colors.primary, fontSize: 24, fontWeight: '700' },
+  intro: { gap: 4, marginTop: 7 },
+  hero: { backgroundColor: colors.hero, borderRadius: 29, padding: 21, gap: 12, overflow: 'hidden' },
+  heroHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 4 },
+  heroEyebrow: { color: colors.heroMuted, fontSize: 10, fontWeight: '900', letterSpacing: 1.65 },
+  statusPill: {
+    backgroundColor: '#355642', paddingHorizontal: 10, paddingVertical: 7,
+    borderRadius: 30, flexDirection: 'row', alignItems: 'center', gap: 6,
+  },
+  statusDot: { width: 6, height: 6, backgroundColor: colors.accent, borderRadius: 3 },
+  statusLabel: { color: '#F4FCEB', fontSize: 9, fontWeight: '900', letterSpacing: 0.7 },
+  heroAmount: { fontSize: 38, fontWeight: '900', letterSpacing: -1.4, color: colors.heroText, paddingTop: 9 },
+  heroHint: { color: colors.heroMuted, fontSize: 12 },
+  heroRule: { borderBottomWidth: 1, borderColor: '#4F6A57', borderStyle: 'dashed', marginVertical: 5 },
+  heroBottom: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-end', gap: 8, paddingTop: 3 },
+  heroMiniLabel: { color: colors.heroMuted, fontSize: 9, letterSpacing: 1.2, fontWeight: '800' },
+  heroMiniAmount: { color: colors.heroText, fontSize: 17, fontWeight: '800', paddingTop: 4 },
+  budgetEdit: { backgroundColor: colors.accent, borderRadius: 11, paddingHorizontal: 10, paddingVertical: 9 },
+  budgetEditText: { color: '#173322', fontWeight: '900', fontSize: 11 },
+  duo: { flexDirection: 'row', gap: 11 },
+  stat: {
+    flex: 1, backgroundColor: colors.surface, borderRadius: 21, padding: 15,
+    borderWidth: 1, borderColor: colors.border, gap: 9, minHeight: 140,
+  },
+  statMarker: { fontSize: 9, fontWeight: '900', letterSpacing: 0.65, color: colors.muted },
+  statValue: { fontSize: 22, fontWeight: '900', color: colors.ink, letterSpacing: -0.8 },
+  actionPanel: {
+    backgroundColor: colors.accent, borderRadius: 24, padding: 18,
+    flexDirection: 'row', alignItems: 'center', gap: 12,
+  },
+  actionTag: { color: '#3A5937', fontSize: 9, fontWeight: '900', letterSpacing: 1.5 },
+  actionTitle: { color: '#183520', fontSize: 19, fontWeight: '900', letterSpacing: -0.5 },
+  actionDescription: { color: '#425C39', fontSize: 12, fontWeight: '600' },
+  actionButton: {
+    backgroundColor: '#193B27', width: 52, height: 52, borderRadius: 18,
+    alignItems: 'center', justifyContent: 'center',
+  },
+  actionButtonText: { color: '#F2FFD1', fontSize: 29, fontWeight: '500', lineHeight: 33 },
+  link: { color: colors.primary, fontSize: 13, fontWeight: '800' },
+  emptyRow: { flexDirection: 'row', alignItems: 'center', gap: 14 },
+  emptyIcon: { fontSize: 36, color: colors.primary, width: 38 },
+  emptyTitle: { color: colors.ink, fontSize: 16, fontWeight: '900' },
+  purchaseTitle: { color: colors.ink, fontSize: 14, fontWeight: '800' },
+  footer: { color: colors.muted, fontSize: 10, lineHeight: 17, letterSpacing: 0.3, textAlign: 'center' },
 });

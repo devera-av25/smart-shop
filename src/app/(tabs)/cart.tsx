@@ -1,11 +1,15 @@
 import { router } from 'expo-router';
 import { Alert, Pressable, StyleSheet, Text, View } from 'react-native';
-import { Card, PrimaryButton, ProgressBar, Screen, SectionTitle, ui } from '@/components/ui';
+import { Card, PrimaryButton, ProgressBar, Screen, SectionTitle, useUI } from '@/components/ui';
 import { formatPhp, remainingMinor } from '@/features/shopping/calculations';
 import { useShop } from '@/features/shopping/ShopContext';
-import { colors } from '@/theme';
+import { useAppTheme } from '@/theme-provider';
+import { type Palette } from '@/theme';
 
 export default function CartScreen() {
+  const ui = useUI();
+  const { colors } = useAppTheme();
+  const styles = makeStyles(colors);
   const { cart, budgetMinor, spentMinor, estimatedMinor, changeQuantity, removeItem, completeCheckout } = useShop();
   const projected = remainingMinor(budgetMinor, spentMinor, estimatedMinor);
 
@@ -81,7 +85,7 @@ export default function CartScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const makeStyles = (colors: Palette) => StyleSheet.create({
   amount: { fontSize: 22, fontWeight: '900', color: colors.ink },
   remaining: { fontWeight: '800', color: colors.primaryDeep },
   warning: { fontSize: 13, color: colors.danger, fontWeight: '700' },

@@ -1,10 +1,14 @@
 import { StyleSheet, Text, View } from 'react-native';
-import { Card, Screen, SectionTitle, ui } from '@/components/ui';
+import { Card, Screen, SectionTitle, useUI } from '@/components/ui';
 import { formatPhp } from '@/features/shopping/calculations';
 import { useShop } from '@/features/shopping/ShopContext';
-import { colors } from '@/theme';
+import { useAppTheme } from '@/theme-provider';
+import { type Palette } from '@/theme';
 
 export default function HistoryScreen() {
+  const ui = useUI();
+  const { colors } = useAppTheme();
+  const styles = makeStyles(colors);
   const { purchases } = useShop();
   return (
     <Screen>
@@ -39,7 +43,7 @@ export default function HistoryScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const makeStyles = (colors: Palette) => StyleSheet.create({
   title: { color: colors.ink, fontSize: 15, fontWeight: '800' },
   total: { color: colors.primaryDeep, fontSize: 17, fontWeight: '800' },
   itemName: { color: colors.muted, fontSize: 13, flex: 1 },

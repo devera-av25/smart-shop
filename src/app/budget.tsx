@@ -1,11 +1,12 @@
 import { useState } from 'react';
 import { router } from 'expo-router';
 import { Alert, Text, TextInput, View } from 'react-native';
-import { Card, PrimaryButton, Screen, SectionTitle, ui } from '@/components/ui';
+import { Card, PrimaryButton, Screen, SectionTitle, useUI } from '@/components/ui';
 import { formatPhp, parsePhpToMinor } from '@/features/shopping/calculations';
 import { useShop } from '@/features/shopping/ShopContext';
 
 export default function BudgetScreen() {
+  const ui = useUI();
   const { budgetMinor, setBudgetMinor } = useShop();
   const [amount, setAmount] = useState((budgetMinor / 100).toFixed(2));
 

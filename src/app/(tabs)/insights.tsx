@@ -1,10 +1,14 @@
 import { StyleSheet, Text, View } from 'react-native';
-import { Card, ProgressBar, Screen, SectionTitle, ui } from '@/components/ui';
+import { Card, ProgressBar, Screen, SectionTitle, useUI } from '@/components/ui';
 import { formatPhp, percentageUsed } from '@/features/shopping/calculations';
 import { useShop } from '@/features/shopping/ShopContext';
-import { colors } from '@/theme';
+import { useAppTheme } from '@/theme-provider';
+import { type Palette } from '@/theme';
 
 export default function InsightsScreen() {
+  const ui = useUI();
+  const { colors } = useAppTheme();
+  const styles = makeStyles(colors);
   const { purchases, spentMinor, budgetMinor } = useShop();
   const spendingByCategory = new Map<string, number>();
   for (const purchase of purchases) {
@@ -46,7 +50,7 @@ export default function InsightsScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const makeStyles = (colors: Palette) => StyleSheet.create({
   bigNumber: { color: colors.ink, fontWeight: '900', fontSize: 32 },
   bold: { color: colors.ink, fontWeight: '800', fontSize: 14 },
   note: { color: colors.muted, textAlign: 'center', fontSize: 12, lineHeight: 19 },
