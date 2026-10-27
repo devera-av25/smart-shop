@@ -13,9 +13,13 @@ On branch `dev`, an interactive **in-memory demonstration** supports:
 
 **When Supabase is configured:** email authentication, persisted budgets, carts and purchases, and secure transactional checkout are available for testing. **Without Supabase:** the existing in-memory demo remains available. Camera or image recognition, custom period budgets, production builds and receipts are not implemented.
 
+## Supabase Cloud — shop-mart
+
+The user has already created a **hosted Supabase project named `shop-mart`**. All backend development and testing must use **Supabase Cloud only**; do not create a local Supabase database or use Docker. The database migration is committed but has not yet been confirmed deployed on that project.
+
 ## Supabase setup
 
-See [Supabase setup](docs/SUPABASE_SETUP.md) for the required hosted project, SQL migration, and environment variables. The migration must be applied before signing in; it has not been deployed automatically.
+See [Supabase setup](docs/SUPABASE_SETUP.md) to link the existing `shop-mart` hosted project, deploy the SQL migration remotely, and configure the Expo environment variables. The migration must be applied before signing in; it has not been deployed automatically.
 
 ## Start on Android with Expo Go SDK 58
 

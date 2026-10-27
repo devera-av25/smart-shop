@@ -1,57 +1,79 @@
-# Supabase setup — Smart Shop
+# Supabase Cloud setup — Smart Shop
 
-**This project does not have a connected Supabase instance yet.** The repository contains application integration code and SQL to apply to a project you own. You can use Supabase's hosted SQL Editor; Docker is not required.
+## Agreed backend environment
 
-## 1. Create or select a project
-1. Sign in at https://supabase.com/dashboard.
-2. Create a development project (choose a nearby region, for example Southeast Asia).
-3. Go to SQL Editor and run the full migration in `supabase/migrations/20261027_000001_shopping_foundation.sql` once.
-4. In Authentication > Providers, enable Email. For local testing, either confirm signup email addresses or adjust email confirmation in your development-only project.
-5. In your project's Connect dialog, copy the project URL and **publishable** key. Do not copy the database password or service-role/secret key into the mobile app.
+- **Project name:** `shop-mart` (already created by the user in the online Supabase Dashboard)
+- **Environment:** Supabase Cloud **only** — hosted PostgreSQL, Authentication, Storage and Edge Functions
+- **Frontend:** Expo SDK 58 app runs locally on the developer's Mac and in Expo Go on Android
+- **No local Supabase server, local PostgreSQL instance, Supabase Studio container or Docker.**
+- This repo does not contain a Supabase project URL or access credentials. A project name is **not** the Supabase project reference or URL.
+- The SQL migration exists in Git, but has **not been verified as deployed** to `shop-mart`.
 
-## 2. Configure Expo
+## 1. Locate your existing hosted project
 
-Copy `.env.example` to `.env.local` and set:
+Open https://supabase.com/dashboard and select **shop-mart**. Obtain the **project reference** from the address, which resembles:
+
+```
+https://supabase.com/dashboard/project/<PROJECT_REF>
+```
+
+Use the **Connect** panel of this same project for its **Project URL** and **publishable** key. Never commit passwords, personal access tokens, service-role or secret keys.
+
+## 2. Apply the committed migration to the hosted database (no Docker)
+
+**Recommended: remotely linked CLI deployment, without running a local Supabase stack.**
+
+The repository already has `supabase/migrations/20261027_000001_shopping_foundation.sql`. The remote migration history is easier to maintain with `db push` than with ad-hoc SQL Editor changes.
+
+From the repository at the feature branch (or `dev` once merged):
+
+```bash
+git switch feature/supabase-foundation
+npx supabase login
+npx supabase link --project-ref <PROJECT_REF>
+npx supabase db push
+```
+
+`supabase link` and `supabase db push` target the **remote hosted** project. They do not require `supabase start`, `supabase db reset`, or a local PostgreSQL container. If prompted for a database password, enter it only locally in your terminal, not into a chat, repository or `.env` file.
+
+**Alternative: dashboard-only workflow.** The hosted project's SQL Editor can run the contents of the migration file without Docker. However, direct SQL Editor execution bypasses the Supabase CLI migration-history table and can create synchronization problems if you later use `db push`. Pick **one** deployment strategy and keep it consistent. A connected Supabase app in ChatGPT can also be used to inspect and work with the hosted project, once you explicitly connect and authorize it.
+
+Do not run the migration more than once without checking what is already deployed. Do not deploy to another project that happens to have a similar display name.
+
+## 3. Authentication and Expo client
+
+In the **shop-mart** dashboard, verify that Email authentication is enabled. Follow its confirmation-email flow when signing up.
+
+Copy `.env.example` to `.env.local` at your Expo project's root and set:
 
 ```text
 EXPO_PUBLIC_SUPABASE_URL=https://YOUR_PROJECT_REF.supabase.co
 EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY=sb_publishable_...
 ```
 
-`EXPO_PUBLIC_*` variables are visible in the compiled mobile app. They are identifiers, not secrets. Row Level Security enforces privacy.
-
-## 3. Install and run
+These `EXPO_PUBLIC_*` variables are compiled into the mobile app. The publishable key is designed for clients, and **Postgres Row Level Security** is required to protect user data. Never use a secret or service-role key in these variables.
 
 ```bash
-git switch dev
-git pull origin dev
 npm install
 npx expo start --clear
 ```
 
-When **both** env vars are configured, the app shows sign-in/sign-up instead of sample data. Authentication uses email and password; your account's shopping budget, active cart, confirmed purchases and categories are persisted in Supabase. The Appearance preference remains on your device.
+When both values are set, the app attempts Supabase Email login and remote shopping data operations. With neither value, it stays in its in-memory demo mode. Demo shopping data is not migrated to the cloud automatically. Appearance preferences remain saved locally on the device.
 
-If you do **not** configure Supabase, the original local demo continues to work. Changing modes does not migrate demonstration entries to the cloud.
+## 4. Verify against shop-mart
 
-## 4. Verify (two accounts)
+1. Complete Email sign-up and log in to the **shop-mart** backed app.
+2. Confirm a new account gets the default ₱2,000 overall budget and an active shopping trip.
+3. Change the budget, add a product, adjust quantity, and confirm a purchase.
+4. Restart Expo Go, sign in to the same account if needed, and verify the budget and purchase remain.
+5. Test with a second account. Its budget, cart and purchases must be separate from the first account.
+6. Confirm a repeated checkout for the same `trip_id` returns the existing purchase rather than recording another expense.
+7. In the hosted dashboard, inspect the expected tables and enable RLS as described by the migration.
 
-1. Sign up and confirm the email if confirmation is enabled.
-2. Log in. The default overall budget is ₱2,000.
-3. Change the budget, add a product, adjust its quantity and confirm the purchase.
-4. Close and reopen Expo Go; sign in as the same account if needed. Check budget/history persist.
-5. Sign out. Register/sign in as a **different account** and verify the first user's data is inaccessible.
-6. Test double-checkout by reusing the same trip id in a second RPC; only one purchase should exist.
+## Limits and safeguards
 
-## MVP limits
-
-- One overall PHP budget and one active cart per account. Budget periods and multiple trip budgets come later.
-- Product scanning and receipt processing are not built.
-- The SQL migration has not been run against your project by this assistant.
-- Supabase credentials must never be placed in GitHub commits or messages.
-- Do not share database passwords, access tokens, or service-role keys.
-
-## SQL transaction safeguards
-
-The RPC `checkout_trip(p_trip_id)` locks the trip, creates a purchase and immutable item snapshots within one database transaction and returns the original purchase ID on a retry. RLS limits reads and cart/budget edits to the authenticated owner.
-
-**Important:** Integration must be tested in your own hosted Supabase project before treating the backend as production-ready.
+- One overall PHP budget and one active cart per account are currently supported. Multiple budgeting periods come later.
+- Image scanning and receipt extraction are not built.
+- The hosted migration, Auth, RLS and full checkout flow have **not yet been verified** against the actual `shop-mart` project.
+- Keep committed SQL migrations as the source of truth, regardless of how they are deployed.
+- Hosted Supabase credentials must not appear in Git commits, issue comments, screenshots of sensitive settings, or chat messages.

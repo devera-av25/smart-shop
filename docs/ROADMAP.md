@@ -10,8 +10,9 @@
 - [ ] Test in Expo Go on a physical Android device
 
 ## Milestone 1 — Production-ready shopping core
+**Constraint:** Hosted Supabase project **shop-mart** only. No Docker or local Supabase server.
 - [x] Write Supabase SQL migration and data access policies
-- [ ] Apply migration to a hosted Supabase project
+- [ ] Apply the migration to the existing **shop-mart** project in Supabase Cloud (no local stack)
 - [x] Implement optional Supabase Auth client and sign-in screen
 - [ ] Test Supabase Auth/RLS against two real user accounts
 - [x] Add persistent overall budget and single active shopping-trip adapter

@@ -33,6 +33,14 @@ npx expo start --clear
 - Always use `useAppTheme()` and `useUI()` for new themed screens; never hardcode light-only text/background colors.
 - Appearance preference persists with AsyncStorage; shopping data does **not** yet persist.
 
+## Hosted Supabase policy (user-approved)
+- **Only Supabase Cloud** is authorized for the backend. The user's existing hosted project is named **shop-mart**.
+- Never create or start a local Supabase stack or require Docker, `supabase start`, a local database, or `supabase db reset`.
+- For the existing hosted project, use a remote connection and migration deployment (e.g. `supabase link` + `supabase db push`), or an explicitly connected Supabase app.
+- The **project display name** is not a project ref. Verify the target project before any database write.
+- Do not assume the hosted project has already received migrations. Do not claim remote changes without confirmation.
+- Keep migrations version-controlled in `supabase/migrations/` and never commit passwords or private backend keys.
+
 ## Cloud mode
 - [docs/SUPABASE_SETUP.md](docs/SUPABASE_SETUP.md) covers manual hosted SQL migration and environment setup.
 - `src/lib/supabase.ts` chooses cloud mode only if both Expo public variables exist.
