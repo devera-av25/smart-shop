@@ -34,7 +34,8 @@
 - [x] Implement and test Camera + Gallery capture on Android in Expo Go (user confirmed)
 - [x] Persist private product photos in Supabase Storage with per-owner policies and item snapshots
 - [x] Deploy authenticated DeepSeek Flash vision Edge Function for transient image analysis (no scan upload persistence)
-- [ ] Validate DeepSeek Flash vision response with a securely configured key and real image tests
+- [x] Validate DeepSeek Flash vision on Android with a configured API key and three real image tests (photo/price/category screenshots reviewed)
+- [ ] Validate add-to-cart and completed checkout with an AI-prefilled item (recognition evidence alone does not establish cart save)
 - [x] Implement structured name, unit price and category suggestions with strict validation and manual review
 - [x] Add offline category inference for manually entered product names
 - [x] Add per-user hosted quota (10 attempts per UTC day)
@@ -45,7 +46,8 @@
 - [x] Verify a photo upload is associated with a hosted cart item; private bucket and RLS photo access checks pass
 - [x] Validate photo remains attached after checkout and appears in History after Expo Go restart (user confirmed; hosted purchase image verified)
 - [ ] Verify placeholder in completed purchase History and denied-camera fallback on device
-- [ ] Real-world AI recognition QA
+- [x] Initial AI recognition QA: Safeguard 115g ×6 ₱278.75 / Personal care, Fresh Milk 1L ₱110.50 / Dairy, Herbal Shampoo / Personal care with blank price
+- [ ] Broader recognition QA: unclear/competing price tags, category edge cases, and multiple products
 
 ## Milestone 3 — Release readiness
 - [ ] Android and iOS physical testing

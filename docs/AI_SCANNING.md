@@ -56,3 +56,20 @@ Manually typed product names also trigger **offline category hints** even when D
 6. Verify the photo is still present after checkout, in History, and after app restart.
 
 Keep this PR unmerged until the provider configuration and real image scans are validated.
+
+
+## First live DeepSeek QA result — October 27, 2026
+
+User-provided Android Expo Go screenshots confirm three DeepSeek image recognition calls with **high** reported confidence:
+
+| Test image | Expected | Observed | Result |
+| --- | --- | --- | --- |
+| Safeguard Bar Soap Pink 115g x6, label ₱278.75/PC | Product name, shown pack price, Personal care | Correct name, ₱278.75, Personal care | PASS |
+| Fresh Milk 1L, label ₱110.50 | Product name, ₱110.50, Dairy | Correct name, ₱110.50, Dairy | PASS |
+| Herbal Shampoo 400mL, no price visible | Product name and Personal care, **no price** | Herbal Shampoo, Personal care, blank unit price | PASS |
+
+The photographed image was sometimes displayed on another screen; recognition still matched the depicted label. The three calls consumed three user-scoped scan attempts; a hosted read-only query confirmed three current UTC-day usage records for one account (remaining 7 of 10).
+
+**QA nuance:** The Safeguard unit label `/PC` applies to the pictured `115g ×6` retail pack; it is **not** a price per individual soap bar. Current item quantity 1 represents one sellable pack.
+
+**Next checks:** Save a recognized item to the cart and verify its stored price, category and photo through checkout; test a no-photo manual entry; then assess more difficult shelves. The UI could improve clarity by showing which fields were recognized vs missing (e.g., "Name ✓ · Price missing · Category ✓"), explaining that "high" confidence can still coexist with missing price, and marking retries as an additional scan attempt.
