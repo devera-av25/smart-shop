@@ -40,7 +40,7 @@ export default function AddProductScreen() {
       setSuggestion(detected);
       if (!userEdited.current.name && detected.productName) setName(detected.productName);
       if (!userEdited.current.price && detected.priceText) setPrice(detected.priceText);
-      if (!userEdited.current.category) setCategory(detected.category);
+      if (!userEdited.current.category && !userEdited.current.name) setCategory(detected.category);
       const priceStatus = detected.priceText
         ? 'Check that the suggested unit price matches the photo.'
         : 'Price could not be verified. Enter the visible unit price yourself.';
@@ -165,9 +165,10 @@ export default function AddProductScreen() {
             </View>
           )}
         </View>
+        <Text style={ui.label}>When AI recognition is enabled, selecting a photo automatically sends a compressed copy to the configured AI provider. You can always add without a photo.</Text>
         <View style={styles.photoActions}>
           <Pressable accessibilityRole="button" accessibilityLabel="Take product photo"
-            disabled={preparing || saving} onPress={() => { void pickImage('camera'); }}
+            disabled={preparing || saving || scanning} onPress={() => { void pickImage('camera'); }}
             style={styles.photoButton}>
             <Text style={styles.photoButtonText}>📷  Camera</Text>
           </Pressable>
