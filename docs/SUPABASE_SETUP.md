@@ -87,3 +87,16 @@ When both values are set, the app attempts Supabase Email login and remote shopp
 - Read-only impersonation of an existing signed-in user's JWT subject (Postgres `authenticated` role) saw their purchase, while an unrelated synthetic user subject saw zero rows across budgets, trips, carts and purchases.
 - Checkout was safely re-invoked for the completed trip in a rolled-back transaction under an authenticated-user context; it returned the existing purchase. The database still contained exactly one purchase.
 - On October 27, 2026, the user tested a second real mobile account: it had its own fresh budget, empty cart and no access to the first account's purchase; returning to the first account preserved the original purchase. Read-only SQL checks under each authenticated user's identity corroborated one visible budget per account and purchase visibility limited to the purchasing account.
+
+## Private product photo storage — October 27, 2026
+
+Applied migration `20261027092820_private_product_photos` to the existing **shop-mart** project. It adds nullable `image_path` to `cart_items` and `purchase_items`, updates the transaction-safe checkout function to preserve photo references, and creates **private** `product-photos` Storage with 5 MB JPEG limit and authenticated user-folder policies for upload, read and delete.
+
+- App transforms captured/selected images to JPEG at a maximum of 1280px wide, strips EXIF, compresses the image and only uploads after validated product details are submitted.
+- Storage paths use `<auth.uid()>/...` and are never public URLs. The app requests expiring signed URLs to render thumbnails.
+- Existing user items have `image_path = NULL` and display a branded product illustration. No backfill or fake images.
+- Uploaded images are retained across checkout so History can display the original photo.
+- There is no AI/OCR extraction yet. Missing prices must be entered by the user.
+- Privacy/lifecycle backlog: cleanup of abandoned uploads (e.g. interruption between upload and DB insert), retained historical-photo deletion policy, photo size QA and iOS device testing.
+
+This migration has already been applied remotely. **Do not reapply it**. It is safe to add new migration files for future changes; do not use Docker or a local Supabase database.

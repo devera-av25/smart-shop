@@ -80,3 +80,17 @@ GitHub CI runs these checks for the open development pull request.
 5. Force-close and reopen the app to verify the selected preference persists.
 
 The **theme preference is saved locally** with AsyncStorage. Budgets, carts, and purchase history are still temporary demonstration data.
+
+## Camera / gallery milestone QA (Android)
+
+1. On Add, tap **Camera** and allow access. Capture a product; ensure its actual photo appears in the review stage.
+2. Enter a name and *visible* price, pick a category, tap **Add to cart**; verify the item thumbnail shows the captured photo.
+3. Tap the thumbnail to inspect a larger version, then verify the image is still present after restarting Expo Go.
+4. Confirm checkout; verify History and Home retain the original image.
+5. Add another item manually without picking any image. Verify the branded bag illustration shows in the review stage, cart and History.
+6. Test Gallery with a previously taken image and verify it is converted into a supported JPEG.
+7. Deny camera permission; verify the app explains the problem and manual entry / Gallery remain available.
+8. Sign out and log into a different account; private photos from the previous account must not appear.
+9. Verify old purchases created before image support still show the placeholder.
+
+Photo uploads go to private hosted Supabase Storage, **not** a local Supabase server. AI detection is a later milestone.
