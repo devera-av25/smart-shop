@@ -74,7 +74,8 @@ When both values are set, the app attempts Supabase Email login and remote shopp
 
 - One overall PHP budget and one active cart per account are currently supported. Multiple budgeting periods come later.
 - Image scanning and receipt extraction are not built.
-- The hosted migration and enabled RLS tables **have been verified**. Auth, two-account RLS isolation, and checkout behavior have **not** been tested with signed-in mobile accounts.
+- The hosted migration, signed-in shopping flow, cart persistence and one successful checkout **have been verified** using Expo Go and Supabase database inspection.
+- Read-only simulated owner/other-user RLS tests passed. Real second-account isolation and repeated-checkout idempotency tests are still outstanding.
 - Keep committed SQL migrations as the source of truth, regardless of how they are deployed.
 - Hosted Supabase credentials must not appear in Git commits, issue comments, screenshots of sensitive settings, or chat messages.
 
@@ -86,3 +87,11 @@ When both values are set, the app attempts Supabase Email login and remote shopp
 - Six application tables created; RLS enabled; ten policies registered
 - Supabase security advisor reports two **intentional** `SECURITY DEFINER` warnings for user-scoped bootstrap and checkout RPCs; test cross-account isolation before production rollout
 - Set the publishable key locally from Supabase **Connect / API Keys**, not in GitHub
+
+## Live test result — October 27, 2026
+
+- A signed-in account created a cart item in the hosted database, edited its quantity from 1 to 2 and completed checkout in Expo Go.
+- The user confirmed that the cart survived an app restart, and History and Insights displayed the completed purchase.
+- Independent hosted SQL inspection showed **one purchase** (₱221.00), **one purchase-item snapshot** with quantity **2**, **one completed trip**, **one new active trip with zero cart items**, and matching item snapshot/purchase totals.
+- Read-only impersonation of an existing signed-in user's JWT subject (Postgres `authenticated` role) saw their purchase, while an unrelated synthetic user subject saw zero rows across budgets, trips, carts and purchases.
+- These tests did **not** test actual cross-account API tokens or submit checkout twice. Keep the integration PR in draft until those scenarios pass.

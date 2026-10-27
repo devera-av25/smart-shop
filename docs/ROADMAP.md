@@ -6,23 +6,26 @@
 - [x] Scaffold Expo SDK 57 app with Expo Router and TypeScript
 - [x] Build interactive dashboard, cart, manual add, history and insights demo
 - [x] Add pure calculation tests and CI configuration
-- [ ] Run `npm install`, typecheck and bundle smoke test successfully
-- [ ] Test in Expo Go on a physical Android device
+- [x] Run `npm install`, typecheck and Android bundle smoke test successfully (GitHub Actions)
+- [x] Test UI in Expo Go on a physical Android device (user confirmed)
 
 ## Milestone 1 — Production-ready shopping core
 **Constraint:** Hosted Supabase project **shop-mart** only. No Docker or local Supabase server.
 - [x] Write Supabase SQL migration and data access policies
 - [x] Apply the migration to the existing **shop-mart** project in Supabase Cloud (no local stack)
 - [x] Verify six application tables, RLS enabled and migration history
-- [ ] Test signed-in owner isolation and checkout behavior against the live hosted database
+- [x] Confirm signed-in app creates a real purchase in hosted shop-mart
+- [x] Read-only simulated authenticated RLS: owner sees own records, unrelated identity sees zero rows
+- [ ] Test actual account isolation with two separate authenticated mobile users
 - [x] Implement optional Supabase Auth client and sign-in screen
 - [ ] Test Supabase Auth/RLS against two real user accounts
 - [x] Add persistent overall budget and single active shopping-trip adapter
 - [ ] Implement budget periods and multiple trip budgets
 - [x] Implement persisted shopping cart operations for configured accounts
-- [ ] Test cart state after physical-device relaunch
+- [x] Test cart persistence after physical-device relaunch (user confirmed)
 - [x] Implement idempotent checkout RPC and purchase history snapshot schema
-- [ ] Confirm atomic checkout against a hosted Supabase project
+- [x] Verify checkout snapshot, purchase total and creation of a new empty active trip in hosted database
+- [ ] Exercise repeated checkout RPC on the same trip and verify no duplicate purchase
 - [ ] Date-filtered category spending reports
 
 ## Milestone 2 — Scan-to-cart
