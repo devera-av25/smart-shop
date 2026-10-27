@@ -46,7 +46,7 @@ export default function AddProductScreen() {
       if (!userEdited.current.category && !userEdited.current.name) setCategory(detected.category);
       const priceStatus = detected.priceText
         ? 'Check that the suggested unit price matches the photo.'
-        : 'Price could not be verified. Enter the visible unit price yourself.';
+        : 'No reliable unit price detected. Enter the actual shelf price before saving.';
       setScanMessage((detected.multipleProducts
         ? 'Several products detected. Choose one item and confirm its details. '
         : '') + priceStatus + (detected.note ? ' ' + detected.note : ''));
@@ -198,14 +198,20 @@ export default function AddProductScreen() {
             {scanning ? '✦ DeepSeek is reading your photo…' : (suggestion ? '✦ AI suggestions ready' : '✦ AI-assisted review')}
           </Text>
           {scanMessage && <Text style={ui.subtitle}>{scanMessage}</Text>}
-          {suggestion && <Text style={ui.label}>Confidence: {suggestion.confidence} · Category: {suggestion.category}
-            {suggestion.remainingToday !== null ? ' · ' + suggestion.remainingToday + ' AI scans left today' : ''}
-          </Text>}
+          {suggestion && <>
+            <Text style={{ color: colors.primaryDeep, fontWeight: '700' }}>
+              Name: {suggestion.productName ? 'detected' : 'not detected'} · Price: {suggestion.priceText ? 'detected' : 'not found'} · Category: suggested
+            </Text>
+            <Text style={ui.label}>Confidence: {suggestion.confidence} · Category: {suggestion.category}
+              {suggestion.unlimitedScans ? ' · Unlimited AI scans (development)' :
+                suggestion.remainingToday !== null ? ' · ' + suggestion.remainingToday + ' AI scans left today' : ''}
+            </Text>
+          </>}
           {!scanning && <Pressable accessibilityRole="button" accessibilityLabel="Re-analyze product photo"
             disabled={preparing || saving} onPress={() => {
               void analyzePhoto(photo, scanVersion.current);
             }} style={styles.retry}>
-            <Text style={{ color: colors.primaryDeep, fontWeight: '800' }}>↻ Try recognition again</Text>
+            <Text style={{ color: colors.primaryDeep, fontWeight: '800' }}>↻ Recognize again (uses 1 AI attempt)</Text>
           </Pressable>}
         </View>}
         <Text style={ui.label}>DeepSeek recognition requires a configured API key and may incur usage charges. It sends the selected photo to DeepSeek. You always approve product details. Photos are only saved to private Supabase Storage when added to cart.</Text>

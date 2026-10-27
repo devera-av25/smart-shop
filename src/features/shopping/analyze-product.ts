@@ -9,6 +9,7 @@ export type ScanSuggestion = {
   multipleProducts: boolean;
   note: string;
   remainingToday: number | null;
+  unlimitedScans: boolean;
 };
 
 type CloudResult = {
@@ -19,6 +20,7 @@ type CloudResult = {
   multiple_products?: unknown;
   note?: unknown;
   remaining_today?: unknown;
+  unlimited_scans?: unknown;
 };
 
 export async function analyzeProductPhoto(base64: string): Promise<ScanSuggestion> {
@@ -58,5 +60,6 @@ export async function analyzeProductPhoto(base64: string): Promise<ScanSuggestio
     multipleProducts: data.multiple_products === true,
     note: typeof data.note === 'string' ? data.note.slice(0, 100) : '',
     remainingToday: typeof data.remaining_today === 'number' ? data.remaining_today : null,
+    unlimitedScans: data.unlimited_scans === true,
   };
 }

@@ -71,7 +71,7 @@ Deno.serve(async (req) => {
       const exceeded = claim.error.message.includes("Daily AI scan limit");
       return reply(exceeded ? 429 : 503, {
         code: exceeded ? "daily_limit" : "quota_unavailable",
-        message: exceeded ? "Today's 10 AI scans are used. Manual entry is still available." : "Recognition is temporarily unavailable.",
+        message: exceeded ? "Your daily AI scan allowance is used. Manual entry is still available." : "Recognition is temporarily unavailable.",
       });
     }
 
@@ -147,7 +147,8 @@ Deno.serve(async (req) => {
       confidence,
       multiple_products: multiple,
       note: typeof data.note === "string" ? data.note.slice(0, 100) : "",
-      remaining_today: Number(claim.data),
+      remaining_today: claim.data === null ? null : Number(claim.data),
+      unlimited_scans: claim.data === null,
     });
   } catch (error) {
     console.error("AI scan failed", error instanceof Error ? error.name : "unknown");
