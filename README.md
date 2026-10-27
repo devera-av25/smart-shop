@@ -1,33 +1,42 @@
 # Smart Shop
 
-Cross-platform shopping budget tracker planned for **Expo + React Native + TypeScript** and **Supabase**.
+Cross-platform shopping budget tracker built with **Expo SDK 57**, **React Native**, **Expo Router**, and **TypeScript**. **Supabase** is the planned backend.
 
-## Product direction
-**MVP: real-time scan-to-cart shopping.** Set a budget, photograph or upload an item or price label, review the extracted item and visible price, edit quantity (default 1), and monitor estimated cart spending. Confirm completed purchases separately for actual spending reports. Receipt import and reconciliation are a phase-two enhancement.
+## Current development state (branch: `dev`)
+An interactive, **in-memory demonstration** is implemented:
+- Five tabs: Home, Cart, Add, History, Insights
+- Editable PHP budget, sample shopping items, accurate centavo-based cart calculations
+- Manual item entry and category selection; quantity defaults to 1
+- Quantity +/- changes, remove item, checkout confirmation
+- Session-only purchase history and spending by category
 
-## Repository status
-The `main` branch contains the initial product documentation and security/configuration conventions. **The Expo application has not yet been generated or tested.**
+**Not yet implemented:** image capture or AI recognition, Supabase Auth/database, persistent sessions, multiple budget periods, receipts, production builds. The sample cart and changes reset on app restart.
 
-## Next development step
-Generate and test the official Expo TypeScript starter with Expo Router using an SDK compatible with your installed Expo Go version. A local development workflow will then be:
+## Run on Expo Go (Android)
+
+Expo SDK 57 is chosen to match the Expo Go SDK guidance during the SDK 58 transition.
 
 ```bash
 git clone https://github.com/devera-av25/smart-shop.git
 cd smart-shop
-# Once the Expo app has been scaffolded and committed:
+git switch dev
 npm install
+npm run typecheck
+npm run test:logic
 npx expo start
 ```
 
-## Architecture and roadmap
-- [Architecture](docs/ARCHITECTURE.md)
-- [Implementation roadmap](docs/ROADMAP.md)
-- [.env.example](.env.example)
+Use an Expo Go version compatible with SDK 57. The app is not running remotely and has not been device-tested yet.
 
-## Branch strategy
-- `main`: stable baseline
-- `dev`: development integration (create when work begins)
-- `feature/*`: isolated work, merged via pull requests
+## Further reading
+- [Development guide](docs/DEVELOPMENT.md)
+- [Architecture](docs/ARCHITECTURE.md)
+- [Roadmap](docs/ROADMAP.md)
+
+## Branches
+- `main`: stable product specifications only (for now)
+- `dev`: Expo app development and initial screen implementation
+- `feature/*`: future scoped work
 
 ## Security
-Never commit actual `.env` secrets, Supabase service-role credentials, or AI provider tokens. RLS protects user data, and backend secrets stay in Supabase Edge Functions.
+Never commit `.env` secrets, Supabase service-role credentials or AI API tokens. Server-side credentials belong inside Supabase Edge Functions. Supabase RLS will protect persisted user data.
