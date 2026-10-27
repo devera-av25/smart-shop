@@ -9,13 +9,15 @@ export default function HistoryScreen() {
   const ui = useUI();
   const { colors } = useAppTheme();
   const styles = makeStyles(colors);
-  const { purchases } = useShop();
+  const { purchases, cloudMode, loading, error } = useShop();
   return (
     <Screen>
       <Text style={ui.kicker}>ACTUAL SPENDING</Text>
       <Text style={ui.title}>Purchase history</Text>
       <Text style={ui.subtitle}>Only confirmed checkouts appear here, never unfinished carts.</Text>
-      {purchases.length === 0 ? (
+      {loading && <Text style={ui.subtitle}>Loading purchase history…</Text>}
+      {error && <Text style={{ color: colors.danger }}>{error}</Text>}
+      {purchases.length === 0 && !loading && !error ? (
         <Card>
           <SectionTitle>No purchases yet</SectionTitle>
           <Text style={ui.subtitle}>Confirm a checkout from the cart to see your first purchase.</Text>
@@ -38,7 +40,7 @@ export default function HistoryScreen() {
           ))}
         </Card>
       ))}
-      <Text style={styles.note}>History in this first demo is stored in memory and resets with an app restart.</Text>
+      <Text style={styles.note}>{cloudMode ? 'Signed-in purchases are saved to your Supabase account.' : 'Demo purchase history resets with an app restart.'}</Text>
     </Screen>
   );
 }

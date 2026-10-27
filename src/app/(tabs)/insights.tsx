@@ -9,7 +9,7 @@ export default function InsightsScreen() {
   const ui = useUI();
   const { colors } = useAppTheme();
   const styles = makeStyles(colors);
-  const { purchases, spentMinor, budgetMinor } = useShop();
+  const { purchases, spentMinor, budgetMinor, cloudMode, loading, error } = useShop();
   const spendingByCategory = new Map<string, number>();
   for (const purchase of purchases) {
     for (const item of purchase.items) {
@@ -24,8 +24,10 @@ export default function InsightsScreen() {
       <Text style={ui.kicker}>SPENDING OVERVIEW</Text>
       <Text style={ui.title}>Insights</Text>
       <Text style={ui.subtitle}>Actual spending from confirmed purchases only.</Text>
+      {loading && <Text style={ui.subtitle}>Loading spending insights…</Text>}
+      {error && <Text style={{ color: colors.danger }}>{error}</Text>}
       <Card>
-        <Text style={ui.label}>Total spent this demo session</Text>
+        <Text style={ui.label}>{cloudMode ? 'Total recorded spending' : 'Total spent this demo session'}</Text>
         <Text style={styles.bigNumber}>{formatPhp(spentMinor)}</Text>
         <ProgressBar fraction={percentageUsed(spentMinor, budgetMinor) / 100} danger={spentMinor > budgetMinor} />
         <View style={ui.row}>
@@ -45,7 +47,7 @@ export default function InsightsScreen() {
           <ProgressBar fraction={spentMinor ? amount / spentMinor : 0} />
         </Card>
       ))}
-      <Text style={styles.note}>Date filters and persisted monthly insights will follow with Supabase integration.</Text>
+      <Text style={styles.note}>{cloudMode ? 'Transactions are saved to Supabase; date filters and budget periods are planned next.' : 'Demo data resets on app restart. Date filters will follow.'}</Text>
     </Screen>
   );
 }

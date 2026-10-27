@@ -42,6 +42,11 @@ npm run test:logic
 npx expo start
 ```
 
+## Supabase-backed mode
+The app includes optional Supabase Email authentication and persistence for budgets, active cart, completed purchases, and spending categories. The backend is **not provisioned automatically**. Apply the migration and configure `.env.local` using [Supabase setup](SUPABASE_SETUP.md) to enable cloud mode.
+
+When environment variables are absent, the original in-memory demo is preserved.
+
 ## Included functionality
 - Five tabs: Home, Cart, Add, History, Insights
 - Editable overall PHP budget and sample shopping items
@@ -49,7 +54,7 @@ npx expo start
 - Session-only checkout, history and category insights
 - Distinctive Smart Shop dashboard and device-saved System / Light / Dark themes (Home top-right ◐ → Appearance)
 
-This is a demo with in-memory data. **Camera scanning, Supabase integration and durable persistence are not implemented.**
+**Camera scanning, receipt parsing, and budget time periods are still unimplemented.** Hosted Supabase migration and security tests are pending user project setup.
 
 ## Checks
 
