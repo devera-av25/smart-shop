@@ -13,12 +13,12 @@ export default function AddProductScreen() {
   const ui = useUI();
   const { colors } = useAppTheme();
   const styles = makeStyles(colors);
-  const { addItem } = useShop();
+  const { addItem, loading, busy, error } = useShop();
   const [name, setName] = useState('');
   const [price, setPrice] = useState('');
   const [category, setCategory] = useState('Groceries');
 
-  function handleAdd() {
+  async function handleAdd() {
     const minor = parsePhpToMinor(price);
     if (!name.trim()) {
       Alert.alert('Product name required', 'Enter the item name before adding it.');
@@ -28,10 +28,14 @@ export default function AddProductScreen() {
       Alert.alert('Invalid price', 'Enter a valid item price greater than zero, up to two decimal places.');
       return;
     }
-    addItem({ name: name.trim(), category, unitPriceMinor: minor });
-    setName('');
-    setPrice('');
-    router.navigate('/cart');
+    try {
+      await addItem({ name: name.trim(), category, unitPriceMinor: minor });
+      setName('');
+      setPrice('');
+      router.navigate('/cart');
+    } catch (problem) {
+      Alert.alert('Could not add item', problem instanceof Error ? problem.message : 'Please retry.');
+    }
   }
 
   return (
@@ -49,6 +53,7 @@ export default function AddProductScreen() {
       </Card>
       <Card>
         <SectionTitle>Enter an item manually</SectionTitle>
+        {error && <Text style={{ color: colors.danger }}>{error}</Text>}
         <Text style={styles.fieldLabel}>Product name</Text>
         <TextInput
           accessibilityLabel="Product name"
@@ -81,7 +86,8 @@ export default function AddProductScreen() {
           ))}
         </View>
         <Text style={ui.label}>Quantity defaults to 1. You can change it in your cart.</Text>
-        <PrimaryButton label="Add to cart" onPress={handleAdd} />
+        <PrimaryButton label={busy ? 'Saving…' : 'Add to cart'} disabled={busy || loading || Boolean(error)}
+          onPress={() => { void handleAdd(); }} />
       </Card>
     </Screen>
   );

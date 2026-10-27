@@ -10,15 +10,21 @@ export default function CartScreen() {
   const ui = useUI();
   const { colors } = useAppTheme();
   const styles = makeStyles(colors);
-  const { cart, budgetMinor, spentMinor, estimatedMinor, changeQuantity, removeItem, completeCheckout } = useShop();
+  const { cart, budgetMinor, spentMinor, estimatedMinor, changeQuantity, removeItem, completeCheckout, busy, loading, cloudMode, error } = useShop();
   const projected = remainingMinor(budgetMinor, spentMinor, estimatedMinor);
 
   function confirmCheckout() {
-    if (cart.length === 0) return;
-    Alert.alert('Confirm purchase', 'Record ' + formatPhp(estimatedMinor) + ' as actual spending? This demo records a purchase from your current cart.', [
+    if (cart.length === 0 || busy || loading) return;
+    Alert.alert('Confirm purchase', 'Record ' + formatPhp(estimatedMinor) + ' as actual spending? This confirms the purchase and clears your current cart.', [
       { text: 'Cancel', style: 'cancel' },
       { text: 'Confirm', onPress: () => {
-        if (completeCheckout()) router.navigate('/history');
+        void (async () => {
+          try {
+            if (await completeCheckout()) router.navigate('/history');
+          } catch (problem) {
+            Alert.alert('Checkout failed', problem instanceof Error ? problem.message : 'Please retry.');
+          }
+        })();
       } },
     ]);
   }
@@ -28,6 +34,8 @@ export default function CartScreen() {
       <Text style={ui.kicker}>SHOPPING SESSION</Text>
       <Text style={ui.title}>My cart</Text>
       <Text style={ui.subtitle}>Edit quantities before checkout. Your cart is an estimate until you confirm.</Text>
+      {loading && <Text style={ui.subtitle}>Loading your cart…</Text>}
+      {error && <Text style={{ color: colors.danger }}>{error}</Text>}
       <Card>
         <View style={ui.row}>
           <Text style={ui.label}>Estimated cart total</Text>
@@ -62,25 +70,28 @@ export default function CartScreen() {
           </View>
           <View style={ui.row}>
             <Pressable accessibilityRole="button" accessibilityLabel={'Remove ' + item.name}
-              onPress={() => removeItem(item.id)}>
+              onPress={() => { void removeItem(item.id).catch((problem: unknown) =>
+                Alert.alert('Could not remove item', problem instanceof Error ? problem.message : 'Please retry.')); }}>
               <Text style={styles.remove}>Remove</Text>
             </Pressable>
             <View style={styles.quantityControls}>
               <Pressable accessibilityRole="button" accessibilityLabel={'Decrease ' + item.name}
-                onPress={() => changeQuantity(item.id, -1)} style={styles.qtyButton}>
+                onPress={() => { void changeQuantity(item.id, -1).catch((problem: unknown) =>
+                  Alert.alert('Could not change quantity', problem instanceof Error ? problem.message : 'Please retry.')); }} style={styles.qtyButton}>
                 <Text style={styles.qtyText}>−</Text>
               </Pressable>
               <Text style={styles.qtyNumber}>{item.quantity}</Text>
               <Pressable accessibilityRole="button" accessibilityLabel={'Increase ' + item.name}
-                onPress={() => changeQuantity(item.id, 1)} style={styles.qtyButton}>
+                onPress={() => { void changeQuantity(item.id, 1).catch((problem: unknown) =>
+                  Alert.alert('Could not change quantity', problem instanceof Error ? problem.message : 'Please retry.')); }} style={styles.qtyButton}>
                 <Text style={styles.qtyText}>＋</Text>
               </Pressable>
             </View>
           </View>
         </Card>
       ))}
-      <PrimaryButton label="Confirm checkout" disabled={cart.length === 0} onPress={confirmCheckout} />
-      <Text style={styles.note}>Demo only: finalizing a purchase updates History and Insights in this session. No cloud transaction is created yet.</Text>
+      <PrimaryButton label="Confirm checkout" disabled={cart.length === 0 || busy || loading || Boolean(error)} onPress={confirmCheckout} />
+      <Text style={styles.note}>{cloudMode ? 'Purchases are saved securely to Supabase.' : 'Demo only: shopping data resets when the app restarts.'}</Text>
     </Screen>
   );
 }

@@ -1,6 +1,6 @@
 import { router } from 'expo-router';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
-import { BrandMark, Card, ProgressBar, Screen, SectionTitle, useUI } from '@/components/ui';
+import { BrandMark, Card, PrimaryButton, ProgressBar, Screen, SectionTitle, useUI } from '@/components/ui';
 import { formatPhp, percentageUsed, remainingMinor } from '@/features/shopping/calculations';
 import { useShop } from '@/features/shopping/ShopContext';
 import { useAppTheme } from '@/theme-provider';
@@ -10,7 +10,7 @@ export default function HomeScreen() {
   const ui = useUI();
   const { colors } = useAppTheme();
   const styles = makeStyles(colors);
-  const { budgetMinor, spentMinor, estimatedMinor, cart, purchases } = useShop();
+  const { budgetMinor, spentMinor, estimatedMinor, cart, purchases, cloudMode, loading, error, refresh } = useShop();
   const actualRemaining = remainingMinor(budgetMinor, spentMinor);
   const projectedRemaining = remainingMinor(budgetMinor, spentMinor, estimatedMinor);
   const over = actualRemaining < 0;
@@ -37,6 +37,12 @@ export default function HomeScreen() {
         <Text style={ui.subtitle}>Your money has places to go. Make every peso count.</Text>
       </View>
 
+      {loading && <Card><Text style={ui.subtitle}>Loading your shopping data…</Text></Card>}
+      {error && <Card>
+        <Text style={{ color: colors.danger, fontWeight: '800' }}>Could not load cloud data</Text>
+        <Text style={ui.subtitle}>{error}. Have you applied the Supabase migration?</Text>
+        <PrimaryButton label="Try again" secondary onPress={() => { void refresh(); }} />
+      </Card>}
       <View style={styles.hero}>
         <View style={styles.heroHeader}>
           <Text style={styles.heroEyebrow}>YOUR BUDGET HEADROOM</Text>
@@ -121,7 +127,7 @@ export default function HomeScreen() {
         </Card>
       ))}
 
-      <Text style={styles.footer}>EARLY ACCESS  /  Shopping information currently lives on this device's running session.</Text>
+      <Text style={styles.footer}>EARLY ACCESS  /  {cloudMode ? 'Signed-in purchases are stored in Supabase.' : 'Shopping information currently lives in this demo session.'}</Text>
     </Screen>
   );
 }
