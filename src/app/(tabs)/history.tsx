@@ -1,0 +1,48 @@
+import { StyleSheet, Text, View } from 'react-native';
+import { Card, Screen, SectionTitle, ui } from '@/components/ui';
+import { formatPhp } from '@/features/shopping/calculations';
+import { useShop } from '@/features/shopping/ShopContext';
+import { colors } from '@/theme';
+
+export default function HistoryScreen() {
+  const { purchases } = useShop();
+  return (
+    <Screen>
+      <Text style={ui.kicker}>ACTUAL SPENDING</Text>
+      <Text style={ui.title}>Purchase history</Text>
+      <Text style={ui.subtitle}>Only confirmed checkouts appear here, never unfinished carts.</Text>
+      {purchases.length === 0 ? (
+        <Card>
+          <SectionTitle>No purchases yet</SectionTitle>
+          <Text style={ui.subtitle}>Confirm a checkout from the cart to see your first purchase.</Text>
+        </Card>
+      ) : purchases.map((purchase) => (
+        <Card key={purchase.id}>
+          <View style={ui.row}>
+            <View style={{ flex: 1 }}>
+              <Text style={styles.title}>Completed shopping</Text>
+              <Text style={ui.label}>{new Date(purchase.purchasedAt).toLocaleString()}</Text>
+            </View>
+            <Text style={styles.total}>{formatPhp(purchase.totalMinor)}</Text>
+          </View>
+          <View style={ui.divider} />
+          {purchase.items.map((item) => (
+            <View style={ui.row} key={item.id}>
+              <Text style={styles.itemName}>{item.name} × {item.quantity}</Text>
+              <Text style={styles.itemTotal}>{formatPhp(item.quantity * item.unitPriceMinor)}</Text>
+            </View>
+          ))}
+        </Card>
+      ))}
+      <Text style={styles.note}>History in this first demo is stored in memory and resets with an app restart.</Text>
+    </Screen>
+  );
+}
+
+const styles = StyleSheet.create({
+  title: { color: colors.ink, fontSize: 15, fontWeight: '800' },
+  total: { color: colors.primaryDeep, fontSize: 17, fontWeight: '800' },
+  itemName: { color: colors.muted, fontSize: 13, flex: 1 },
+  itemTotal: { color: colors.ink, fontSize: 13, fontWeight: '700' },
+  note: { color: colors.muted, textAlign: 'center', fontSize: 12 },
+});
