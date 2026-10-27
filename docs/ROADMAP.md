@@ -25,7 +25,7 @@
 - [x] Test cart persistence after physical-device relaunch (user confirmed)
 - [x] Implement idempotent checkout RPC and purchase history snapshot schema
 - [x] Verify checkout snapshot, purchase total and creation of a new empty active trip in hosted database
-- [ ] Exercise repeated checkout RPC on the same trip and verify no duplicate purchase
+- [x] Simulate checkout retry under authenticated user context; returns original purchase, leaves one purchase row
 - [ ] Date-filtered category spending reports
 
 ## Milestone 2 — Scan-to-cart
