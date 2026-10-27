@@ -107,3 +107,9 @@ This migration has already been applied remotely. **Do not reapply it**. It is s
 - Independent Supabase read-only checks found one private uploaded photo linked to a cart item; another item had no photo and correctly retains a null image reference.
 - The product photo bucket is **not public**; simulated user 1 can read the uploaded image, while simulated user 2 cannot see it or the first user's photographed cart row.
 - This does not yet establish photo preservation on a completed purchase: the existing completed purchase predates image support. Complete an image-backed checkout test in the next QA pass.
+
+## Photo checkout persistence — verified October 27, 2026
+
+- User confirmed photographed purchase image displays in History after restarting Expo Go.
+- Read-only hosted SQL verification found a completed purchase item with a non-null `image_path` matching an existing object in private `product-photos` Storage.
+- This completes photo persistence through checkout. Other outstanding tasks include camera-denial fallback, orphan cleanup/retention, and AI extraction.
