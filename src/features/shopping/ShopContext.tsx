@@ -73,6 +73,8 @@ function toCartItem(row: CartRow): CartItem {
 export function ShopProvider({ children }: { children: ReactNode }) {
   const { session } = useAuth();
   const userId = session?.user.id ?? null;
+  const currentUserRef = useRef(userId);
+  currentUserRef.current = userId;
   const [budgetMinor, setBudget] = useState(supabaseConfigured ? 0 : 200000);
   const [cart, setCart] = useState<CartItem[]>(supabaseConfigured ? [] : sampleCart);
   const [purchases, setPurchases] = useState<Purchase[]>([]);
@@ -108,6 +110,8 @@ export function ShopProvider({ children }: { children: ReactNode }) {
       if (cartResult.error) throw cartResult.error;
       if (purchaseResult.error) throw purchaseResult.error;
 
+      // Avoid showing user A's response after a sign-out or account switch.
+      if (currentUserRef.current !== userId) return;
       const currentCart = (cartResult.data ?? []) as CartRow[];
       const historic = (purchaseResult.data ?? []) as PurchaseRow[];
 
@@ -121,9 +125,11 @@ export function ShopProvider({ children }: { children: ReactNode }) {
         items: (purchase.purchase_items ?? []).map(toCartItem),
       })));
     } catch (problem) {
-      setError(problem instanceof Error ? problem.message : 'Failed to load shopping data');
+      if (currentUserRef.current === userId) {
+        setError(problem instanceof Error ? problem.message : 'Failed to load shopping data');
+      }
     } finally {
-      setLoading(false);
+      if (currentUserRef.current === userId) setLoading(false);
     }
   }, [userId]);
 
