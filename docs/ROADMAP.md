@@ -41,20 +41,51 @@
 - [x] Add admin-configurable per-user hosted AI quota (100 attempts/day for development; 1–10,000 or unlimited)
 - [x] Photo preview with manual product-name, price and category entry before cart
 - [x] Thumbnail in cart, Home and History; branded placeholder for items without photos
-- [ ] Multi-item AI result selection and review (currently flags ambiguous multiple products and leaves price blank)
 - [ ] Define object cleanup and retention policy for orphaned photos
 - [x] Verify a photo upload is associated with a hosted cart item; private bucket and RLS photo access checks pass
 - [x] Validate photo remains attached after checkout and appears in History after Expo Go restart (user confirmed; hosted purchase image verified)
 - [ ] Verify placeholder in completed purchase History and denied-camera fallback on device
 - [x] Initial AI recognition QA: Safeguard 115g ×6 ₱278.75 / Personal care, Fresh Milk 1L ₱110.50 / Dairy, Herbal Shampoo / Personal care with blank price
-- [ ] Broader recognition QA: unclear/competing price tags, category edge cases, and multiple products
+- [ ] Broader single-product recognition QA: unclear/competing price tags, category edge cases, and images with multiple visible products (do not automatically add several items)
 - [x] Display field-specific recognition status and clearly identify retry as another paid attempt
 - [ ] Review and lower scan allowance before production deployment
 
-## Milestone 3 — Release readiness
+## Milestone 3 — Fast everyday shopping (agreed next priorities)
+
+**Product direction:** optimize sequential, single-item scans during a shopping trip. Avoid multi-product recognition in one photo until a demonstrated need emerges. Any suggested name, price, and category remain editable; only user-confirmed entries affect the cart.
+
+### Priority 1 — Fast Scan Mode
+- [ ] Provide **Add & Scan Next** alongside **Add to cart**, so repeated scans skip unnecessary navigation
+- [ ] Reset the previous photo and form safely after a successful save; preserve them on errors
+- [ ] Keep the active shopping trip and show a compact running subtotal and budget remaining during scanning
+- [ ] Verify repeated Camera/Gallery scanning and interrupted/failed uploads in Expo Go
+
+### Priority 2 — Smart quantity and duplicate handling
+- [ ] Suggest increasing quantity if the same sellable product already exists in the active cart
+- [ ] Let the user choose between increase quantity and add separate entry, especially when price or variant differs
+- [ ] Treat bundles and multipacks as one sellable unit (e.g., soap 115g ×6 is one pack), not as six automatically added units
+- [ ] Prevent accidental duplicate saves from repeated taps
+
+### Priority 3 — Reuse previously recognized products
+- [ ] Suggest saved name, category, and packaging from the user's own prior items
+- [ ] Reuse cached recognition only on a strong match, preserving ability to correct it
+- [ ] Show prior price as a **reference**, not the current shelf price; require verification before using it
+- [ ] Keep personal product history isolated by account under Supabase RLS
+
+### Priority 4 — Real-time budget guidance
+- [ ] Update projected spending and remaining overall budget after each item
+- [ ] Display clear over-budget warnings without blocking cart entry
+- [ ] Distinguish projected cart spending from actual completed purchases
+- [ ] Verify accurate PHP-centavo arithmetic across quantity changes and checkout
+
+## Milestone 4 — Release readiness
 - [ ] Android and iOS physical testing
 - [ ] Accessibility and privacy/security review
 - [ ] EAS development/production builds and store release
+
+## Deferred ideas (evaluate with real users)
+- [ ] Multi-product extraction from a single image; revisit only if shopping sessions demonstrate demand
+- [ ] Receipt scanning and reconciliation as a potential bulk-entry workflow
 
 ## Phase 2
 - [ ] Receipt extraction and duplicate-safe purchase reconciliation
