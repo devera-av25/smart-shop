@@ -11,13 +11,13 @@ On branch `dev`, an interactive **in-memory demonstration** supports:
 - Branded Smart Shop dashboard with light, dark, and system appearance modes
 - Appearance preference stored locally on the device (shopping data remains in-memory)
 
-**When Supabase is configured:** email authentication, persisted budgets, carts and purchases, and secure transactional checkout are available for testing. **Without Supabase:** the existing in-memory demo remains available. Camera/gallery photo attachment is available in the photo feature branch; AI image recognition requires a separately configured OpenAI API key and device QA; custom period budgets, production builds and receipts are not yet implemented.
+**When Supabase is configured:** email authentication, persisted budgets, carts and purchases, and secure transactional checkout are available for testing. **Without Supabase:** the existing in-memory demo remains available. Camera/gallery photo attachment is available in the photo feature branch; AI image recognition requires a separately configured DeepSeek API key and device QA; custom period budgets, production builds and receipts are not yet implemented.
 
 ## Product photos — first scanner milestone
 
 A product photo can be taken with the phone camera or selected from Gallery. On the Add screen you preview the photo and **manually review** its name, price and category. A photo is optional; items entered without one receive the branded product illustration. The cart, recent purchases and History show photo thumbnails (tap to enlarge). Photo items are stored in a **private** `product-photos` bucket in hosted `shop-mart`, and checkout preserves photo paths in purchase snapshots.
 
-**AI extraction is prepared as an optional feature:** the hosted Edge Function uses an OpenAI vision model when the project owner configures the API key. The device always reviews output, with no guessed price. No AI provider charges are incurred in this milestone. Photos are not uploaded until you tap Add to cart. There is not yet an automatic lifecycle clean-up for abandoned uploaded images.
+**AI extraction is prepared as an optional feature:** the hosted Edge Function uses an DeepSeek Flash vision model when the project owner configures the API key. The device always reviews output, with no guessed price. Without a configured server-side DeepSeek API key, no paid AI provider requests occur. Photos are not uploaded until you tap Add to cart. There is not yet an automatic lifecycle clean-up for abandoned uploaded images.
 
 ## Supabase Cloud — shop-mart
 
@@ -70,7 +70,7 @@ Never commit actual environment variables, service-role keys, or AI provider tok
 - If there is no clear price or several products are pictured, the price remains empty. The app never auto-adds items or treats AI output as confirmed.
 - A server-side quota limits each signed-in account to **10 AI attempts per UTC day**, including retries.
 - The photo is sent directly to the vision provider after selection **only when an API key is configured**; it is not persisted as a scan input. Normal cart photos are uploaded to private Supabase Storage only after Add to cart.
-- A separate OpenAI API account and **billable API credits** are needed. ChatGPT subscriptions do **not** include OpenAI API credit. Set the provider's spend limit before entering a secret.
+- A separate DeepSeek API account and **billable API credits** are needed. DeepSeek's chat app and ChatGPT subscriptions do **not** include DeepSeek API credit. Set the provider's spend limit before entering a secret.
 - Without a provider secret, the app returns a clear message and keeps manual entry and offline category suggestions working.
 
 See [AI provider setup](docs/AI_SCANNING.md). Do not put provider keys in `.env.local`, GitHub, Expo `EXPO_PUBLIC_*`, or chat.

@@ -33,10 +33,10 @@ Deno.serve(async (req) => {
   const token = req.headers.get("authorization")?.replace(/^Bearer\s+/i, "");
   if (!token) return reply(401, { code: "unauthorized", message: "Please sign in first" });
 
-  // Without this server-side secret, neither a provider call nor a quota claim occurs.
-  const apiKey = Deno.env.get("OPENAI_API_KEY");
+  // Never use a client-side API key or the previous provider: only owner-configured DeepSeek is accepted.
+  const apiKey = Deno.env.get("DEEPSEEK_API_KEY");
   if (!apiKey) {
-    return reply(503, { code: "vision_not_configured", message: "AI recognition is not enabled yet. Please enter details manually." });
+    return reply(503, { code: "vision_not_configured", message: "DeepSeek recognition is not enabled yet. Please enter details manually." });
   }
 
   const url = Deno.env.get("SUPABASE_URL");
@@ -79,14 +79,15 @@ Deno.serve(async (req) => {
     const timeout = setTimeout(() => controller.abort(), 25_000);
     let response: Response;
     try {
-      response = await fetch("https://api.openai.com/v1/responses", {
+      response = await fetch("https://api.deepseek.com/responses", {
         method: "POST",
         signal: controller.signal,
         headers: { "Authorization": "Bearer " + apiKey, "Content-Type": "application/json" },
         body: JSON.stringify({
-          model: "gpt-4.1-mini",
+          model: "deepseek-flash",
+          reasoning: { effort: "none" }, // Non-thinking mode to minimize per-scan latency and cost.
           store: false,
-          max_output_tokens: 260,
+          max_output_tokens: 450,
           text: { format: { type: "json_schema", name: "shop_mart_product", strict: true, schema } },
           input: [{
             role: "user",
@@ -113,10 +114,11 @@ Deno.serve(async (req) => {
       clearTimeout(timeout);
     }
     if (!response.ok) {
-      console.error("AI scan provider HTTP status", response.status);
-      return reply(503, { code: "provider_unavailable", message: "AI provider unavailable. You can enter the item manually." });
+      console.error("DeepSeek scan HTTP status", response.status);
+      return reply(503, { code: "provider_unavailable", message: "DeepSeek is unavailable. You can enter the item manually." });
     }
     const result = await response.json();
+    if (result?.status === "incomplete" || result?.status === "failed") throw new Error("Incomplete DeepSeek analysis");
     const text = result?.output?.flatMap((o: { content?: Array<{ type: string; text?: string }> }) => o.content ?? [])
       ?.find((c: { type: string; text?: string }) => c.type === "output_text")?.text;
     if (typeof text !== "string") throw new Error("No structured model output");

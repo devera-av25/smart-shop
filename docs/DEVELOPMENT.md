@@ -102,8 +102,8 @@ Photo uploads go to private hosted Supabase Storage, **not** a local Supabase se
 - The camera-permission denial flow, checkout + History image retention and orphan cleanup remain to be verified separately.
 
 ## AI recognition setup and QA
-- See [AI_SCANNING.md](AI_SCANNING.md) for the separately billed OpenAI API key in **Supabase Cloud** Edge Function secrets.
-- With `OPENAI_API_KEY` missing, photo selection may show "AI recognition is not enabled yet"; all manual entry, offline category hints, photo uploads and checkout remain available.
+- See [AI_SCANNING.md](AI_SCANNING.md) for the separately billed DeepSeek API key in **Supabase Cloud** Edge Function secrets.
+- With `DEEPSEEK_API_KEY` missing, photo selection may show "AI recognition is not enabled yet"; all manual entry, offline category hints, photo uploads and checkout remain available.
 - With the key enabled, select a price-label image and verify auto-populated **name, price and category**; check that the photo is still reviewed before Add.
 - Test a product with *no visible price*: price must remain empty.
 - Test several products in one frame: the price must not be invented or automatically taken from an unrelated product.

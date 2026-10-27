@@ -33,8 +33,8 @@
 ## Milestone 2 — Scan-to-cart
 - [x] Implement and test Camera + Gallery capture on Android in Expo Go (user confirmed)
 - [x] Persist private product photos in Supabase Storage with per-owner policies and item snapshots
-- [x] Deploy authenticated cloud Edge Function for transient in-memory image analysis (no scan upload persistence)
-- [ ] Validate paid provider response with securely configured key and real image tests
+- [x] Deploy authenticated DeepSeek Flash vision Edge Function for transient image analysis (no scan upload persistence)
+- [ ] Validate DeepSeek Flash vision response with a securely configured key and real image tests
 - [x] Implement structured name, unit price and category suggestions with strict validation and manual review
 - [x] Add offline category inference for manually entered product names
 - [x] Add per-user hosted quota (10 attempts per UTC day)

@@ -56,10 +56,10 @@ npx expo start --clear
 - Images remain attached to purchase snapshots after checkout. Deletion/cleanup policy for abandoned images is a future privacy task.
 
 ## Cloud AI vision extraction
-- `supabase/functions/analyze-product/index.ts` is a deployed, authenticated Edge Function using OpenAI Responses API *only if* `OPENAI_API_KEY` is configured in Supabase secrets.
+- `supabase/functions/analyze-product/index.ts` is a deployed, authenticated Edge Function using DeepSeek Responses API (`deepseek-flash` vision) *only if* `DEEPSEEK_API_KEY` is configured in Supabase secrets.
 - It returns structured `product_name`, `price_text` (nullable), `category` and confidence. Never invent prices; user approval is mandatory.
 - `src/features/shopping/category-suggestions.ts` supplies offline category hints to manual products.
 - 10 AI attempts per user/UTC day (atomic `claim_ai_scan_attempt` RPC); no key means no quota consumption or paid call.
 - Photo sent to provider only for inference; regular private Storage upload occurs only on Add to cart.
-- API keys stay in Supabase Cloud secrets; don't create `EXPO_PUBLIC_OPENAI_API_KEY`.
-- No actual paid provider request has yet been tested; test with opted-in API billing and an explicit spend cap first.
+- API keys stay in Supabase Cloud secrets; don't create `EXPO_PUBLIC_DEEPSEEK_API_KEY`.
+- No actual paid DeepSeek provider request has yet been tested; test with opted-in API billing and an explicit spend cap first.

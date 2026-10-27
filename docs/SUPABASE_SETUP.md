@@ -116,8 +116,10 @@ This migration has already been applied remotely. **Do not reapply it**. It is s
 
 ## AI product-recognition service
 
-The hosted `analyze-product` Edge Function was deployed to **shop-mart** with `verify_jwt = true`. It checks the signed-in account, processes a transient compressed image through the optional paid provider, and returns a structured suggestion. The key is **never** passed to Expo.
+The hosted `analyze-product` Edge Function was deployed to **shop-mart** with `verify_jwt = true`. It checks the signed-in account, processes a transient compressed image through the optional DeepSeek paid vision provider, and returns a structured suggestion. The key is **never** passed to Expo.
 
-Applied migration `20261027100505_ai_scan_daily_quota`: private per-account daily usage records and a user-scoped quota RPC. The function returns a 503 manual-entry fallback if `OPENAI_API_KEY` has not been configured. No billable OpenAI request happens in that state.
+Applied migration `20261027100505_ai_scan_daily_quota`: private per-account daily usage records and a user-scoped quota RPC. The function returns a 503 manual-entry fallback if `DEEPSEEK_API_KEY` has not been configured. No billable OpenAI request happens in that state.
 
 See [AI_SCANNING.md](AI_SCANNING.md). **Do not reapply** either already deployed migration.
+
+The vision provider is DeepSeek's official `deepseek-flash` image-capable model through `https://api.deepseek.com/responses`. Configure the `DEEPSEEK_API_KEY` secret in hosted Supabase only; no other AI provider key is required. Per-token API charges may apply.

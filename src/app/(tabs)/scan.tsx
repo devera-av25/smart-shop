@@ -169,7 +169,7 @@ export default function AddProductScreen() {
             </View>
           )}
         </View>
-        <Text style={ui.label}>When AI recognition is enabled, selecting a photo automatically sends a compressed copy to the configured AI provider. You can always add without a photo.</Text>
+        <Text style={ui.label}>When DeepSeek recognition is enabled, selecting a photo automatically sends a compressed copy to DeepSeek's API. You can always add without a photo.</Text>
         <View style={styles.photoActions}>
           <Pressable accessibilityRole="button" accessibilityLabel="Take product photo"
             disabled={preparing || saving || scanning} onPress={() => { void pickImage('camera'); }}
@@ -195,7 +195,7 @@ export default function AddProductScreen() {
         {preparing && <Text style={ui.subtitle}>Preparing photo…</Text>}
         {photo && <View style={[styles.scanFeedback, { backgroundColor: colors.surfaceMuted }]}>
           <Text style={{ color: colors.primaryDeep, fontWeight: '800' }}>
-            {scanning ? '✦ AI is reading your photo…' : (suggestion ? '✦ AI suggestions ready' : '✦ AI-assisted review')}
+            {scanning ? '✦ DeepSeek is reading your photo…' : (suggestion ? '✦ AI suggestions ready' : '✦ AI-assisted review')}
           </Text>
           {scanMessage && <Text style={ui.subtitle}>{scanMessage}</Text>}
           {suggestion && <Text style={ui.label}>Confidence: {suggestion.confidence} · Category: {suggestion.category}
@@ -208,7 +208,7 @@ export default function AddProductScreen() {
             <Text style={{ color: colors.primaryDeep, fontWeight: '800' }}>↻ Try recognition again</Text>
           </Pressable>}
         </View>}
-        <Text style={ui.label}>Recognition requires a configured provider and may use paid API credits. It sends the selected photo to the AI provider. You always approve product details. Photos are only saved to private Supabase Storage when added to cart.</Text>
+        <Text style={ui.label}>DeepSeek recognition requires a configured API key and may incur usage charges. It sends the selected photo to DeepSeek. You always approve product details. Photos are only saved to private Supabase Storage when added to cart.</Text>
       </Card>
 
       <Card>

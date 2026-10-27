@@ -1,50 +1,58 @@
-# AI-Assisted Product Scanning — Smart Shop
+# DeepSeek-assisted product scanning — Smart Shop
 
-## Status and intent (October 27, 2026)
+## Provider decision (October 27, 2026)
 
-`shop-mart` is the **only** backend. The authenticated `analyze-product` Edge Function and SQL quota migration have been deployed to **Supabase Cloud**. The Expo app submits a compressed JPEG after selection, then shows editable suggestions for **product name, unit price and category**.
+The user selected **DeepSeek** for product-image recognition. The hosted `analyze-product` Supabase Edge Function uses the official **`deepseek-flash`** vision-capable model through the **DeepSeek Responses API** at `https://api.deepseek.com/responses`. There is **no OpenAI fallback**.
 
-The Edge Function uses **OpenAI Responses vision API**, model `gpt-4.1-mini`, with strict JSON output. An image is sent directly to OpenAI's API from Supabase Cloud only **if** the project owner configures a valid `OPENAI_API_KEY`. No provider API key has been installed by the assistant and **no paid vision request has been validated yet**.
+Official DeepSeek docs:
+- Vision input: https://api-docs.deepseek.com/guides/vision/
+- Responses API and structured JSON: https://api-docs.deepseek.com/guides/responses_api/
+- Pricing: https://api-docs.deepseek.com/quick_start/pricing/
 
-**ChatGPT Plus/Pro is separate from API billing.** A funded API account is required. Pricing and charges can change; check the current model pricing and set a strict usage budget in the OpenAI API billing settings before enabling a key.
+Current integration is deployed to the existing hosted **shop-mart** project. The branch `feature/ai-product-extraction` includes the Expo review UI. A real paid DeepSeek scan has **not yet been confirmed**; keep the PR in draft until phone QA passes.
 
-References: https://developers.openai.com/api/docs/guides/images-vision and https://developers.openai.com/api/docs/guides/structured-outputs
+## Activate securely (Supabase Cloud only)
 
-## Activation in the hosted Supabase dashboard
+1. Create or use a **DeepSeek Platform API** account at https://platform.deepseek.com/ and obtain an API key.
+2. Review DeepSeek billing, prepay credits if required, and monitor your balance. Prices are token-based, including image tokens.
+3. Open the existing [shop-mart Edge Function Secrets](https://supabase.com/dashboard/project/fkhemjffwfalnmrnzfpb/settings/functions) and save the key with the exact name **`DEEPSEEK_API_KEY`**.
+4. Do **not** share the key in chat, GitHub, Expo `.env.local`, or any `EXPO_PUBLIC_*` variable.
+5. Update your locally checked-out `feature/ai-product-extraction` branch, `npm install` if necessary, and restart `npx expo start --clear`.
 
-1. Obtain an OpenAI API key **from your own API account**. Do not share it in chat.
-2. In the OpenAI API dashboard, set a low spend budget / alerts before using billable inference.
-3. Open the existing [shop-mart Edge Function Secrets](https://supabase.com/dashboard/project/fkhemjffwfalnmrnzfpb/settings/functions), and set the secret **`OPENAI_API_KEY`**. Never use an Expo public variable or commit it.
-4. No local Supabase, Docker, local Edge Function server or new project is needed. The latest hosted function is already deployed.
-5. Pull branch `feature/ai-product-extraction` in the Expo app, `npm install`, `npx expo start --clear`, then select a clear product/price image. The analysis starts automatically.
+The old `OPENAI_API_KEY` name is **not** used by the function. If that secret exists, it does not activate AI scanning and can be revoked/removed by the project owner separately.
 
-If the key is absent/invalid, the UI reports that AI is unavailable and you can continue manual entry, including automatic category hints from typed product names.
+## Behavior
 
-## Returned fields and safety rules
+A user choosing a photo in Expo Go automatically sends its compressed JPEG (EXIF stripped) to the **Supabase Cloud** function. Only when the DeepSeek key is configured does the function forward the image to DeepSeek. A strict structured response suggests:
 
-- `product_name`: name if recognizable/readable, otherwise empty
-- `price_text`: **only one clearly visible, associated unit price**, otherwise empty; never guessed from general product knowledge
-- `category`: Groceries / Dairy / Household / Personal care / Other, preselected and always editable
-- `confidence`: high / medium / low; low-confidence prices are not auto-filled
-- `multiple_products`: true makes the price empty and warns the user
-- `note`: short explanation of ambiguity
-- `remaining_today`: quota indicator
+- `product_name`: recognized product, or null if uncertain
+- `price_text`: a clearly visible and associated **single unit price**, or null. Never guess
+- `category`: Groceries, Dairy, Household, Personal care, or Other
+- `confidence`: high, medium, or low
+- `multiple_products`: when several products could match the price, keep the price empty
+- `note`: short ambiguity explanation
+- `remaining_today`: daily scan attempts remaining
 
-The user must review fields and tap **Add to cart** to make any shopping/cart change. The same private product photo stays attached to the cart and history through checkout.
+The app prepopulates name, price and category when sufficiently reliable, protects user edits from delayed responses, and **never automatically adds a product to the cart**. The user reviews and confirms all fields.
 
-## Cost and privacy controls
+Manually typed product names also trigger **offline category hints** even when DeepSeek is not configured. No-price photos and provider errors preserve manual entry.
 
-- **10 attempts/account/UTC day** enforced atomically through `public.claim_ai_scan_attempt`; retries count too. The per-account quota is an anti-abuse cap, **not a substitute for the provider-wide API spend limit**.
-- No API key = no paid call and no quota claim.
-- Only images chosen for AI scanning are sent to the provider; automatic analysis occurs immediately after selecting one, as explained on-screen.
-- EXIF metadata is stripped and image resolution capped before analysis; the provider still receives photo content and may process it under its own API data policies.
-- Function does not record or log full image content. Regular product photos are stored in user-private Supabase Storage only after the user adds them.
-- No OCR provider or image recognition runs locally. The manual-entry path remains supported.
-- A scan can fail (slow provider, network, unclear price); the user can enter details manually without blocking the cart.
+## Cost, privacy and security
 
-## Remaining QA
+- An atomic Supabase quota limits each authenticated user to **10 attempts per UTC day**, including retries. This is not a global monetary spend limit: monitor the DeepSeek account budget.
+- The DeepSeek key stays only in hosted Supabase Edge Function secrets; it is never delivered to the phone.
+- Non-thinking mode is requested to reduce token use and latency; image detail is preserved to read shelf labels.
+- Recognition sends image content to DeepSeek under its applicable API data terms. Do not photograph personal information unnecessarily.
+- No analysis image is permanently stored by this function. Adding to the cart separately saves a product image to private Supabase Storage with owner-only access.
+- This is **Supabase Cloud only**, not a local database, Docker, or local Edge Function server.
 
-- Verify a **funded, opted-in provider key** with real supermarket images after the owner has configured it.
-- Confirm currency/price extraction, category precision and uncertain/no-price behavior with multiple photos.
-- Confirm quota resets after UTC midnight and test tamper resistance; real API costs apply to calls unless mocked.
-- Improve photo lifecycle cleanup, provider error reporting, and multi-item image review later.
+## End-to-end QA pending
+
+1. After the owner configures `DEEPSEEK_API_KEY`, photograph one product with a clearly readable price. Confirm the suggested name, unit price and category.
+2. Photograph a product without visible pricing. **The price should remain blank.**
+3. Test an ambiguous shelf label or multiple products; no guessed price.
+4. Manually change a field during analysis; it must not be overwritten afterward.
+5. Test a manually entered item without an image and confirm offline category suggestions and the placeholder still work.
+6. Verify the photo is still present after checkout, in History, and after app restart.
+
+Keep this PR unmerged until the provider configuration and real image scans are validated.
