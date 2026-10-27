@@ -12,7 +12,9 @@
 ## Milestone 1 — Production-ready shopping core
 **Constraint:** Hosted Supabase project **shop-mart** only. No Docker or local Supabase server.
 - [x] Write Supabase SQL migration and data access policies
-- [ ] Apply the migration to the existing **shop-mart** project in Supabase Cloud (no local stack)
+- [x] Apply the migration to the existing **shop-mart** project in Supabase Cloud (no local stack)
+- [x] Verify six application tables, RLS enabled and migration history
+- [ ] Test signed-in owner isolation and checkout behavior against the live hosted database
 - [x] Implement optional Supabase Auth client and sign-in screen
 - [ ] Test Supabase Auth/RLS against two real user accounts
 - [x] Add persistent overall budget and single active shopping-trip adapter
