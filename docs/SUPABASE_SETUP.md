@@ -100,3 +100,10 @@ Applied migration `20261027092820_private_product_photos` to the existing **shop
 - Privacy/lifecycle backlog: cleanup of abandoned uploads (e.g. interruption between upload and DB insert), retained historical-photo deletion policy, photo size QA and iOS device testing.
 
 This migration has already been applied remotely. **Do not reapply it**. It is safe to add new migration files for future changes; do not use Docker or a local Supabase database.
+
+## Image-upload QA result — October 27, 2026
+
+- User confirmed both Camera and Gallery image selection work through Android Expo Go.
+- Independent Supabase read-only checks found one private uploaded photo linked to a cart item; another item had no photo and correctly retains a null image reference.
+- The product photo bucket is **not public**; simulated user 1 can read the uploaded image, while simulated user 2 cannot see it or the first user's photographed cart row.
+- This does not yet establish photo preservation on a completed purchase: the existing completed purchase predates image support. Complete an image-backed checkout test in the next QA pass.
