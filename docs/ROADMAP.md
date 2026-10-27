@@ -40,7 +40,7 @@
 - [ ] AI-derived multi-item review and correction
 - [ ] Define object cleanup and retention policy for orphaned photos
 - [x] Verify a photo upload is associated with a hosted cart item; private bucket and RLS photo access checks pass
-- [ ] Validate photo remains attached after checkout and appears in History on physical device
+- [x] Validate photo remains attached after checkout and appears in History after Expo Go restart (user confirmed; hosted purchase image verified)
 - [ ] Verify placeholder in completed purchase History and denied-camera fallback on device
 - [ ] Real-world AI recognition QA
 
