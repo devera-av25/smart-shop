@@ -1,6 +1,6 @@
 # Smart Shop
 
-Cross-platform shopping budget tracker using **Expo SDK 58**, **React Native**, **TypeScript**, and **Expo Router**. Supabase is the planned backend.
+Cross-platform shopping budget tracker using **Expo SDK 58**, **React Native**, **TypeScript**, and **Expo Router**. Supabase integration is available in the development branch; connect your own project to enable it.
 
 ## Development status
 On branch `dev`, an interactive **in-memory demonstration** supports:
@@ -11,7 +11,11 @@ On branch `dev`, an interactive **in-memory demonstration** supports:
 - Branded Smart Shop dashboard with light, dark, and system appearance modes
 - Appearance preference stored locally on the device (shopping data remains in-memory)
 
-**Not yet implemented:** camera or image recognition, Supabase Auth/database, persistent data, production builds, and receipt processing.
+**When Supabase is configured:** email authentication, persisted budgets, carts and purchases, and secure transactional checkout are available for testing. **Without Supabase:** the existing in-memory demo remains available. Camera or image recognition, custom period budgets, production builds and receipts are not implemented.
+
+## Supabase setup
+
+See [Supabase setup](docs/SUPABASE_SETUP.md) for the required hosted project, SQL migration, and environment variables. The migration must be applied before signing in; it has not been deployed automatically.
 
 ## Start on Android with Expo Go SDK 58
 
@@ -43,6 +47,7 @@ See [development instructions](docs/DEVELOPMENT.md) for troubleshooting.
 ## Documentation
 - [Architecture](docs/ARCHITECTURE.md)
 - [Development](docs/DEVELOPMENT.md)
+- [Supabase setup](docs/SUPABASE_SETUP.md)
 - [Roadmap](docs/ROADMAP.md)
 
 ## Security

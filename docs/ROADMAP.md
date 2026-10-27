@@ -10,11 +10,16 @@
 - [ ] Test in Expo Go on a physical Android device
 
 ## Milestone 1 — Production-ready shopping core
-- [ ] Create Supabase project and SQL migrations
-- [ ] Add Auth, RLS policies and secure user profile
-- [ ] Persist budgets with periods and shopping trips
-- [ ] Persist shopping carts and support app relaunch
-- [ ] Atomic/idempotent checkout and purchase history
+- [x] Write Supabase SQL migration and data access policies
+- [ ] Apply migration to a hosted Supabase project
+- [x] Implement optional Supabase Auth client and sign-in screen
+- [ ] Test Supabase Auth/RLS against two real user accounts
+- [x] Add persistent overall budget and single active shopping-trip adapter
+- [ ] Implement budget periods and multiple trip budgets
+- [x] Implement persisted shopping cart operations for configured accounts
+- [ ] Test cart state after physical-device relaunch
+- [x] Implement idempotent checkout RPC and purchase history snapshot schema
+- [ ] Confirm atomic checkout against a hosted Supabase project
 - [ ] Date-filtered category spending reports
 
 ## Milestone 2 — Scan-to-cart
