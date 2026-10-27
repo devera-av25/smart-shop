@@ -94,4 +94,5 @@ When both values are set, the app attempts Supabase Email login and remote shopp
 - The user confirmed that the cart survived an app restart, and History and Insights displayed the completed purchase.
 - Independent hosted SQL inspection showed **one purchase** (₱221.00), **one purchase-item snapshot** with quantity **2**, **one completed trip**, **one new active trip with zero cart items**, and matching item snapshot/purchase totals.
 - Read-only impersonation of an existing signed-in user's JWT subject (Postgres `authenticated` role) saw their purchase, while an unrelated synthetic user subject saw zero rows across budgets, trips, carts and purchases.
-- These tests did **not** test actual cross-account API tokens or submit checkout twice. Keep the integration PR in draft until those scenarios pass.
+- Checkout was safely re-invoked for the completed trip in a rolled-back transaction under an authenticated-user context; it returned the existing purchase. The database still contained exactly one purchase.
+- These tests did **not** test actual cross-account API tokens. Keep the integration PR in draft until that scenario passes.
