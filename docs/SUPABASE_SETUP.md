@@ -7,7 +7,7 @@
 - **Frontend:** Expo SDK 58 app runs locally on the developer's Mac and in Expo Go on Android
 - **No local Supabase server, local PostgreSQL instance, Supabase Studio container or Docker.**
 - This repo does not contain a Supabase project URL or access credentials. A project name is **not** the Supabase project reference or URL.
-- The SQL migration exists in Git, but has **not been verified as deployed** to `shop-mart`.
+- The first migration has been **deployed and verified** against `shop-mart` through its connected Supabase Cloud integration.
 
 ## 1. Locate your existing hosted project
 
@@ -19,9 +19,9 @@ https://supabase.com/dashboard/project/<PROJECT_REF>
 
 Use the **Connect** panel of this same project for its **Project URL** and **publishable** key. Never commit passwords, personal access tokens, service-role or secret keys.
 
-## 2. Apply the committed migration to the hosted database (no Docker)
+## 2. Hosted migration status (no Docker)
 
-**Recommended: remotely linked CLI deployment, without running a local Supabase stack.**
+**Already deployed to the hosted project on October 27, 2026. Do not apply the same initial migration again.** For later changes, use a remotely linked CLI workflow or a connected hosted Supabase integration.
 
 The repository already has `supabase/migrations/20261027_000001_shopping_foundation.sql`. The remote migration history is easier to maintain with `db push` than with ad-hoc SQL Editor changes.
 
@@ -74,6 +74,15 @@ When both values are set, the app attempts Supabase Email login and remote shopp
 
 - One overall PHP budget and one active cart per account are currently supported. Multiple budgeting periods come later.
 - Image scanning and receipt extraction are not built.
-- The hosted migration, Auth, RLS and full checkout flow have **not yet been verified** against the actual `shop-mart` project.
+- The hosted migration and enabled RLS tables **have been verified**. Auth, two-account RLS isolation, and checkout behavior have **not** been tested with signed-in mobile accounts.
 - Keep committed SQL migrations as the source of truth, regardless of how they are deployed.
 - Hosted Supabase credentials must not appear in Git commits, issue comments, screenshots of sensitive settings, or chat messages.
+
+## Confirmed cloud deployment
+- Project ref: `fkhemjffwfalnmrnzfpb`
+- Region: `ap-northeast-1`
+- API URL: `https://fkhemjffwfalnmrnzfpb.supabase.co`
+- Applied migration: `20261027080356_shopping_foundation`
+- Six application tables created; RLS enabled; ten policies registered
+- Supabase security advisor reports two **intentional** `SECURITY DEFINER` warnings for user-scoped bootstrap and checkout RPCs; test cross-account isolation before production rollout
+- Set the publishable key locally from Supabase **Connect / API Keys**, not in GitHub
