@@ -1,7 +1,8 @@
 import { router } from 'expo-router';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
-import { BrandMark, Card, Screen, SectionTitle, useUI } from '@/components/ui';
+import { Alert, Pressable, StyleSheet, Text, View } from 'react-native';
+import { BrandMark, Card, PrimaryButton, Screen, SectionTitle, useUI } from '@/components/ui';
 import { useAppTheme } from '@/theme-provider';
+import { useAuth } from '@/features/auth/AuthContext';
 import { type ThemePreference } from '@/theme';
 
 const choices: { label: string; description: string; value: ThemePreference; icon: string }[] = [
@@ -13,6 +14,7 @@ const choices: { label: string; description: string; value: ThemePreference; ico
 export default function SettingsScreen() {
   const ui = useUI();
   const { colors, preference, setPreference } = useAppTheme();
+  const { configured, session, signOut } = useAuth();
   return (
     <Screen>
       <Pressable accessibilityRole="button" onPress={() => router.back()} style={styles.back}>
@@ -50,8 +52,16 @@ export default function SettingsScreen() {
           );
         })}
       </Card>
+      {configured && session && <Card>
+        <SectionTitle>Your account</SectionTitle>
+        <Text style={[styles.optionSubtitle, { color: colors.muted }]}>{session.user.email}</Text>
+        <PrimaryButton label="Sign out" secondary onPress={() => {
+          void signOut().catch((problem: unknown) =>
+            Alert.alert('Sign-out failed', problem instanceof Error ? problem.message : 'Please retry.'));
+        }} />
+      </Card>}
       <Text style={[styles.footer, { color: colors.muted }]}>
-        Your theme choice is saved on this device. Shopping data still uses temporary demo storage.
+        Your theme preference stays on this device. {configured ? 'Shopping data is stored in your Supabase account.' : 'Shopping data uses demo storage until Supabase is configured.'}
       </Text>
     </Screen>
   );

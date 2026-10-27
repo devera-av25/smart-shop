@@ -3,19 +3,32 @@
 ## Milestone 0 — Foundation
 - [x] Initialize repository and stable `main`
 - [x] Create `dev` development branch
-- [x] Scaffold Expo SDK 57 app with Expo Router and TypeScript
+- [x] Scaffold Expo SDK 58 app with Expo Router and TypeScript
 - [x] Build interactive dashboard, cart, manual add, history and insights demo
 - [x] Add pure calculation tests and CI configuration
-- [ ] Run `npm install`, typecheck and bundle smoke test successfully
-- [ ] Test in Expo Go on a physical Android device
+- [x] Run `npm install`, typecheck and Android bundle smoke test successfully (GitHub Actions)
+- [x] Test UI in Expo Go on a physical Android device (user confirmed)
 
-## Milestone 1 — Production-ready shopping core
-- [ ] Create Supabase project and SQL migrations
-- [ ] Add Auth, RLS policies and secure user profile
-- [ ] Persist budgets with periods and shopping trips
-- [ ] Persist shopping carts and support app relaunch
-- [ ] Atomic/idempotent checkout and purchase history
+## Milestone 1 — Hosted shopping core
+**Constraint:** Hosted Supabase project **shop-mart** only. No Docker or local Supabase server.
+- [x] Write Supabase SQL migration and data access policies
+- [x] Apply the migration to the existing **shop-mart** project in Supabase Cloud (no local stack)
+- [x] Verify six application tables, RLS enabled and migration history
+- [x] Confirm signed-in app creates a real purchase in hosted shop-mart
+- [x] Read-only simulated authenticated RLS: owner sees own records, unrelated identity sees zero rows
+- [x] Test actual account isolation with two separate authenticated mobile users (user confirmed)
+- [x] Implement optional Supabase Auth client and sign-in screen
+- [x] Test Supabase Auth and account separation against two real users (user confirmed; owner-scoped SQL checks passed)
+- [x] Add persistent overall budget and single active shopping-trip adapter
+- [ ] Implement budget periods and multiple trip budgets
+- [x] Implement persisted shopping cart operations for configured accounts
+- [x] Test cart persistence after physical-device relaunch (user confirmed)
+- [x] Implement idempotent checkout RPC and purchase history snapshot schema
+- [x] Verify checkout snapshot, purchase total and creation of a new empty active trip in hosted database
+- [x] Simulate checkout retry under authenticated user context; returns original purchase, leaves one purchase row
 - [ ] Date-filtered category spending reports
+
+**Milestone 1 core: validated on Android with the existing hosted shop-mart project.** Further production hardening, accessibility and privacy review remain in Release readiness.
 
 ## Milestone 2 — Scan-to-cart
 - [ ] Camera and gallery selection
