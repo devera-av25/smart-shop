@@ -35,7 +35,7 @@
 - [x] Persist private product photos in Supabase Storage with per-owner policies and item snapshots
 - [x] Deploy authenticated DeepSeek Flash vision Edge Function for transient image analysis (no scan upload persistence)
 - [x] Validate DeepSeek Flash vision on Android with a configured API key and three real image tests (photo/price/category screenshots reviewed)
-- [ ] Validate add-to-cart and completed checkout with an AI-prefilled item (recognition evidence alone does not establish cart save)
+- [x] Android acceptance of AI-prefilled cart and checkout (user confirmed; newest test purchase not separately matched in database)
 - [x] Implement structured name, unit price and category suggestions with strict validation and manual review
 - [x] Add offline category inference for manually entered product names
 - [x] Add admin-configurable per-user hosted AI quota (100 attempts/day for development; 1–10,000 or unlimited)
