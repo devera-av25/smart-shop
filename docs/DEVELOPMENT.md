@@ -1,14 +1,36 @@
-# Smart Shop — Local development
+# Smart Shop — local development (Expo SDK 58)
 
-## Starting point
-- Expo SDK **57** with TypeScript and Expo Router.
-- Matches Expo's October 2026 guidance for **physical-device Expo Go** during the SDK 58 transition.
-- The dashboard, budget editor, manual item entry, shopping cart, session checkout, history, and insights are implemented as a local demo.
-- **Not connected to Supabase.** No data is synchronized or saved across launches.
-- Image scanning is not enabled yet; the Add tab explains what will arrive in Milestone 2.
+## Requirements
+- Node.js 22.13+ and npm
+- Expo Go on Android for SDK **58** (the version reported by the installed Expo Go app)
+- A Mac or Windows/Linux workstation
 
-## Run on Android using Expo Go
-Install Node.js 22+, npm, and Expo Go compatible with SDK 57, then:
+## Update your existing checkout
+
+If you already cloned the repository and are seeing **"Expo Go SDK 58, project SDK 57"**, replace local SDK 57 files with the latest `dev` commit:
+
+```bash
+cd smart-shop
+git switch dev
+git pull origin dev
+npm install
+npx expo install --check
+npx expo start --clear
+```
+
+Stop any existing Expo process with Ctrl+C before restarting. On your Android device, reopen your existing Expo Go (SDK 58) and scan the new QR code.
+
+If Expo reports dependency incompatibilities locally:
+
+```bash
+npx expo install --fix
+npx expo-doctor
+npx expo start --clear
+```
+
+If you have uncommitted local changes before pulling, save them first.
+
+## New checkout
 
 ```bash
 git clone https://github.com/devera-av25/smart-shop.git
@@ -20,34 +42,26 @@ npm run test:logic
 npx expo start
 ```
 
-Scan the QR code from Expo Go or press `a` to use an Android emulator.
+## Included functionality
+- Five tabs: Home, Cart, Add, History, Insights
+- Editable overall PHP budget and sample shopping items
+- Manual product entry, category selection, quantity editing
+- Session-only checkout, history and category insights
 
-If Expo Go reports an SDK mismatch, install the appropriate SDK 57 version from https://expo.dev/go or upgrade the project only after confirming store-compatible Expo Go.
+This is a demo with in-memory data. **Camera scanning, Supabase integration and durable persistence are not implemented.**
 
-## Try the first demo
-1. On Home, inspect the ₱2,000 demo budget and sample cart.
-2. Tap **Edit budget** to change it.
-3. Open **Add**, enter a product name, positive unit price, and category.
-4. Open Cart, adjust quantities with ± and check the projected remaining budget.
-5. Confirm checkout to record a local purchase.
-6. Visit History and Insights to inspect recorded spending.
+## Checks
 
-The app deliberately starts with two sample products. Data exists only in React state.
-
-## Quality checks
 ```bash
+npx expo install --check
 npm run typecheck
 npm run test:logic
+npx expo export --platform android
 ```
 
-The GitHub pull-request validation additionally tries an Android JavaScript bundle export.
+GitHub CI runs these checks for the open development pull request.
 
-## Rules
-- Cart totals are prospective only; confirmed purchases contribute to actual spending.
-- Unit prices are stored in minor units (centavos for PHP), not peso floats.
-- Avoid adding packages until Expo SDK support is checked.
-- Never commit secrets. Do not add a Supabase service-role key to Expo.
-- Keep `main` stable; development happens on `dev` or `feature/*`.
-
-## Next
-Supabase schema/Auth/RLS, durable shopping-trip and purchase records, then secure camera/AI scanning.
+## Notes
+- SDK 58 aligns with React Native 0.88 and React 19.3.
+- To publish to Android and iOS, we'll use Expo development/production builds rather than depending on Expo Go as a shipping runtime.
+- `main` is reserved for stable code; current development lives on `dev`.

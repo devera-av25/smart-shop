@@ -1,27 +1,29 @@
-# Coding agent guidance — Smart Shop
+# Smart Shop — coding agent notes
 
-This is an Expo SDK 57 / TypeScript / Expo Router app, initially targeting Android Expo Go and designed for later iOS distribution.
+## Current tech stack
+Expo **SDK 58**, React Native 0.88, React 19.3, Expo Router, TypeScript. Android is tested in matching Expo Go; target iOS later with development builds.
 
-## Layout
-- `src/app/`: screen routes and navigation
-- `src/components/`: shared presentation components
-- `src/features/shopping/`: cart state and pure financial calculations
-- `src/theme.ts`: current visual theme
-- `docs/ARCHITECTURE.md`: agreed product and data rules
-- `docs/ROADMAP.md`: implementation milestones
+## Structure
+- `src/app/`: screens, navigation
+- `src/components/`: UI primitives
+- `src/features/shopping/`: cart state and pure money functions
+- `src/theme.ts`: visual theme
+- `docs/ARCHITECTURE.md`: financial and persistence design
+- `docs/ROADMAP.md`: milestones
 
-## Requirements
-- Preserve strict TypeScript and Android/iOS compatibility.
-- Keep centavo-based money arithmetic in pure functions and test changes.
-- Never treat unconfirmed carts as purchases.
-- Scanned prices must be visible in the image or manually confirmed; never hallucinate store prices.
-- Keep Supabase service-role, vision-provider keys, and private credentials off the client.
-- Use Supabase RLS for end-user resources when persistence is added.
-- Favor Expo Go-compatible packages during the initial milestones.
-- Do not claim camera scanning, persistence, or stores are implemented before they are tested.
+## Rules
+- Keep SDK 58 dependencies aligned; use `npx expo install --check` and `npx expo install --fix` rather than mixing native dependency versions.
+- Model money in integer minor units (PHP centavos).
+- Shopping carts represent estimated spending; only confirmed purchases contribute to actual spending.
+- Never infer a retail price when a photo lacks a readable price.
+- Keep secrets on secure backend functions and enable Supabase RLS when implementing persistence.
+- No camera scanning or Supabase exists in current demo. Don't describe them as working.
 
-## Current state
-In-memory demonstration with five tabs, budget editor, manual item entry, quantity editing, checkout, history, and category insights. Camera capture, Supabase storage, auth, and receipt processing are **not built**.
-
-## Validation
-`npm install`, `npm run typecheck`, and `npm run test:logic`; GitHub pull-request CI includes `npx expo export --platform android`.
+## Run
+```bash
+npm install
+npx expo install --check
+npm run typecheck
+npm run test:logic
+npx expo start --clear
+```
