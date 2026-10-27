@@ -29,9 +29,12 @@ export default function AddProductScreen() {
   const [scanMessage, setScanMessage] = useState<string | null>(null);
   const [suggestion, setSuggestion] = useState<ScanSuggestion | null>(null);
   const scanVersion = useRef(0);
+  const scanActive = useRef(false);
   const userEdited = useRef({ name: false, price: false, category: false });
 
   async function analyzePhoto(photoToAnalyze: PhotoDraft, version: number) {
+    if (scanActive.current) return; // Avoid duplicate billable provider calls.
+    scanActive.current = true;
     setScanning(true);
     setScanMessage('Recognizing product, price and category…');
     try {
@@ -51,6 +54,7 @@ export default function AddProductScreen() {
       if (scanVersion.current !== version) return;
       setScanMessage(problem instanceof Error ? problem.message : 'AI unavailable. Manual entry is ready.');
     } finally {
+      scanActive.current = false;
       if (scanVersion.current === version) setScanning(false);
     }
   }
@@ -65,7 +69,7 @@ export default function AddProductScreen() {
 
 
   async function pickImage(source: 'camera' | 'gallery') {
-    if (preparing || saving || busy) return;
+    if (preparing || saving || busy || scanning || scanActive.current) return;
     try {
       if (source === 'camera') {
         const permission = await ImagePicker.requestCameraPermissionsAsync();
@@ -173,13 +177,13 @@ export default function AddProductScreen() {
             <Text style={styles.photoButtonText}>📷  Camera</Text>
           </Pressable>
           <Pressable accessibilityRole="button" accessibilityLabel="Choose product photo from gallery"
-            disabled={preparing || saving} onPress={() => { void pickImage('gallery'); }}
+            disabled={preparing || saving || scanning} onPress={() => { void pickImage('gallery'); }}
             style={styles.photoButton}>
             <Text style={styles.photoButtonText}>▣  Gallery</Text>
           </Pressable>
         </View>
         {photo && <Pressable accessibilityRole="button" accessibilityLabel="Remove selected photo"
-          onPress={() => {
+          disabled={scanning} onPress={() => {
             ++scanVersion.current;
             setPhoto(null);
             setSuggestion(null);
