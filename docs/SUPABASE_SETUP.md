@@ -23,18 +23,9 @@ Use the **Connect** panel of this same project for its **Project URL** and **pub
 
 **Already deployed to the hosted project on October 27, 2026. Do not apply the same initial migration again.** For later changes, use a remotely linked CLI workflow or a connected hosted Supabase integration.
 
-The repository already has `supabase/migrations/20261027_000001_shopping_foundation.sql`. The remote migration history is easier to maintain with `db push` than with ad-hoc SQL Editor changes.
+The migration filename `supabase/migrations/20261027080356_shopping_foundation.sql` matches the hosted migration history entry `20261027080356`. It is version controlled in GitHub. **Do not re-run this first migration.**
 
-From the repository at the feature branch (or `dev` once merged):
-
-```bash
-git switch feature/supabase-foundation
-npx supabase login
-npx supabase link --project-ref <PROJECT_REF>
-npx supabase db push
-```
-
-`supabase link` and `supabase db push` target the **remote hosted** project. They do not require `supabase start`, `supabase db reset`, or a local PostgreSQL container. If prompted for a database password, enter it only locally in your terminal, not into a chat, repository or `.env` file.
+For future changes, create a *new* timestamped migration and apply it against the **linked cloud project** using the Supabase integration or the remote CLI workflow. Run `supabase migration list` and `supabase db push --dry-run` first to inspect discrepancies. Do not use `supabase start`, `supabase db reset` or any local Supabase database/Docker workflow. Verify the cloud target is `shop-mart` before writing.
 
 **Alternative: dashboard-only workflow.** The hosted project's SQL Editor can run the contents of the migration file without Docker. However, direct SQL Editor execution bypasses the Supabase CLI migration-history table and can create synchronization problems if you later use `db push`. Pick **one** deployment strategy and keep it consistent. A connected Supabase app in ChatGPT can also be used to inspect and work with the hosted project, once you explicitly connect and authorize it.
 
@@ -75,7 +66,7 @@ When both values are set, the app attempts Supabase Email login and remote shopp
 - One overall PHP budget and one active cart per account are currently supported. Multiple budgeting periods come later.
 - Image scanning and receipt extraction are not built.
 - The hosted migration, signed-in shopping flow, cart persistence and one successful checkout **have been verified** using Expo Go and Supabase database inspection.
-- Read-only simulated owner/other-user RLS tests passed. Real second-account isolation and repeated-checkout idempotency tests are still outstanding.
+- Read-only owner/other-user RLS tests and repeated checkout idempotency checks passed. Real second-account app isolation was confirmed by the user on October 27, 2026. Full production security and privacy review is still pending.
 - Keep committed SQL migrations as the source of truth, regardless of how they are deployed.
 - Hosted Supabase credentials must not appear in Git commits, issue comments, screenshots of sensitive settings, or chat messages.
 
@@ -95,4 +86,4 @@ When both values are set, the app attempts Supabase Email login and remote shopp
 - Independent hosted SQL inspection showed **one purchase** (₱221.00), **one purchase-item snapshot** with quantity **2**, **one completed trip**, **one new active trip with zero cart items**, and matching item snapshot/purchase totals.
 - Read-only impersonation of an existing signed-in user's JWT subject (Postgres `authenticated` role) saw their purchase, while an unrelated synthetic user subject saw zero rows across budgets, trips, carts and purchases.
 - Checkout was safely re-invoked for the completed trip in a rolled-back transaction under an authenticated-user context; it returned the existing purchase. The database still contained exactly one purchase.
-- These tests did **not** test actual cross-account API tokens. Keep the integration PR in draft until that scenario passes.
+- On October 27, 2026, the user tested a second real mobile account: it had its own fresh budget, empty cart and no access to the first account's purchase; returning to the first account preserved the original purchase. Read-only SQL checks under each authenticated user's identity corroborated one visible budget per account and purchase visibility limited to the purchasing account.

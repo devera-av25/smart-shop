@@ -1,6 +1,6 @@
 # Smart Shop
 
-Cross-platform shopping budget tracker using **Expo SDK 58**, **React Native**, **TypeScript**, and **Expo Router**. Supabase integration is available in the development branch; connect your own project to enable it.
+Cross-platform shopping budget tracker using **Expo SDK 58**, **React Native**, **TypeScript**, and **Expo Router**. Supabase Cloud integration is available using the existing hosted project **shop-mart**. No Docker or local database.
 
 ## Development status
 On branch `dev`, an interactive **in-memory demonstration** supports:
@@ -15,11 +15,11 @@ On branch `dev`, an interactive **in-memory demonstration** supports:
 
 ## Supabase Cloud — shop-mart
 
-The user has already created a **hosted Supabase project named `shop-mart`**. All backend development and testing must use **Supabase Cloud only**; do not create a local Supabase database or use Docker. The database migration is committed but has not yet been confirmed deployed on that project.
+The hosted **shop-mart** project has been configured and tested on Android with two accounts. Auth, cart persistence, checkout and owner-scoped data access passed validation. All backend development and testing use **Supabase Cloud only**, without a local Supabase database or Docker. The initial migration has been deployed.
 
 ## Supabase setup
 
-See [Supabase setup](docs/SUPABASE_SETUP.md) to link the existing `shop-mart` hosted project, deploy the SQL migration remotely, and configure the Expo environment variables. The migration must be applied before signing in; it has not been deployed automatically.
+See [Supabase setup](docs/SUPABASE_SETUP.md) to link the existing `shop-mart` hosted project, deploy the SQL migration remotely, and configure the Expo environment variables. The initial migration has **already been deployed**; do not apply it again.
 
 ## Start on Android with Expo Go SDK 58
 
