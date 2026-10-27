@@ -2,6 +2,7 @@ import { createContext, useCallback, useContext, useEffect, useRef, useState, ty
 import { useAuth } from '@/features/auth/AuthContext';
 import { supabase, supabaseConfigured } from '@/lib/supabase';
 import { totalItemsMinor } from './calculations';
+import { decode } from 'base64-arraybuffer';
 
 export type CartItem = {
   id: string;
@@ -9,7 +10,11 @@ export type CartItem = {
   category: string;
   unitPriceMinor: number;
   quantity: number;
+  imagePath?: string | null;
+  localUri?: string | null;
 };
+
+export type PhotoDraft = { uri: string; base64: string };
 
 export type Purchase = {
   id: string;
@@ -24,6 +29,7 @@ type CartRow = {
   category: string;
   unit_price_minor: number;
   quantity: number;
+  image_path: string | null;
 };
 type PurchaseRow = {
   id: string;
@@ -31,7 +37,7 @@ type PurchaseRow = {
   total_minor: number;
   purchase_items: CartRow[];
 };
-type ItemDraft = Pick<CartItem, 'name' | 'category' | 'unitPriceMinor'>;
+type ItemDraft = Pick<CartItem, 'name' | 'category' | 'unitPriceMinor'> & { photo?: PhotoDraft | null };
 
 type ShopState = {
   cloudMode: boolean;
@@ -67,6 +73,7 @@ function toCartItem(row: CartRow): CartItem {
     id: row.id, name: row.name, category: row.category,
     unitPriceMinor: Number(row.unit_price_minor),
     quantity: row.quantity,
+    imagePath: row.image_path,
   };
 }
 
@@ -100,10 +107,10 @@ export function ShopProvider({ children }: { children: ReactNode }) {
 
       const [budgetResult, cartResult, purchaseResult] = await Promise.all([
         client.from('budgets').select('amount_minor').eq('user_id', userId).eq('scope', 'overall').single(),
-        client.from('cart_items').select('id, name, category, unit_price_minor, quantity')
+        client.from('cart_items').select('id, name, category, unit_price_minor, quantity, image_path')
           .eq('user_id', userId).eq('trip_id', activeTripId).order('created_at', { ascending: true }),
         client.from('purchases').select(
-          'id, purchased_at, total_minor, purchase_items (id, name, category, quantity, unit_price_minor)'
+          'id, purchased_at, total_minor, purchase_items (id, name, category, quantity, unit_price_minor, image_path)'
         ).eq('user_id', userId).order('purchased_at', { ascending: false }),
       ]);
       if (budgetResult.error) throw budgetResult.error;
@@ -172,18 +179,41 @@ export function ShopProvider({ children }: { children: ReactNode }) {
   }
 
   async function addItem(value: ItemDraft): Promise<void> {
+    const { photo, ...draft } = value;
     if (!supabaseConfigured) {
-      setCart((previous) => [...previous, { ...value, quantity: 1, id: nextId() }]);
+      setCart((previous) => [...previous, {
+        ...draft, quantity: 1, id: nextId(), localUri: photo?.uri ?? null,
+      }]);
       return;
     }
     const client = supabase;
     if (!client || !userId || !tripId) throw new Error('Shopping session is not ready');
+
     await write(async () => {
+      let imagePath: string | null = null;
+      if (photo) {
+        if (photo.base64.length * 0.75 > 5 * 1024 * 1024) {
+          throw new Error('The photo exceeds 5 MB. Try taking another photo.');
+        }
+        // A new randomized path avoids overwriting previous purchases or users' photos.
+        imagePath = userId + '/' + nextId() + '.jpg';
+        const result = await client.storage.from('product-photos').upload(
+          imagePath, decode(photo.base64), { contentType: 'image/jpeg', upsert: false },
+        );
+        if (result.error) throw result.error;
+      }
+
       const { error: mutationError } = await client.from('cart_items').insert({
-        user_id: userId, trip_id: tripId, name: value.name, category: value.category,
-        quantity: 1, unit_price_minor: value.unitPriceMinor,
+        user_id: userId, trip_id: tripId, name: draft.name, category: draft.category,
+        quantity: 1, unit_price_minor: draft.unitPriceMinor, image_path: imagePath,
       });
-      if (mutationError) throw mutationError;
+      if (mutationError) {
+        // Best-effort cleanup if upload worked but row insertion failed.
+        if (imagePath) {
+          await client.storage.from('product-photos').remove([imagePath]).catch(() => {});
+        }
+        throw mutationError;
+      }
       await refresh();
     });
   }
