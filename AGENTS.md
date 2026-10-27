@@ -59,7 +59,9 @@ npx expo start --clear
 - `supabase/functions/analyze-product/index.ts` is a deployed, authenticated Edge Function using DeepSeek Responses API (`deepseek-flash` vision) *only if* `DEEPSEEK_API_KEY` is configured in Supabase secrets.
 - It returns structured `product_name`, `price_text` (nullable), `category` and confidence. Never invent prices; user approval is mandatory.
 - `src/features/shopping/category-suggestions.ts` supplies offline category hints to manual products.
-- 10 AI attempts per user/UTC day (atomic `claim_ai_scan_attempt` RPC); no key means no quota consumption or paid call.
+- **Development default: 100 AI attempts per user/UTC day**; adjustable 1–10,000 or NULL for unlimited via private admin-only Supabase setting. Atomic `claim_ai_scan_attempt` enforces the configured cap. Never expose a quota-bypass toggle to normal users. No provider key means no quota consumption or paid call.
 - Photo sent to provider only for inference; regular private Storage upload occurs only on Add to cart.
 - API keys stay in Supabase Cloud secrets; don't create `EXPO_PUBLIC_DEEPSEEK_API_KEY`.
 - No actual paid DeepSeek provider request has yet been tested; test with opted-in API billing and an explicit spend cap first.
+
+- Edge Function responses indicate `unlimited_scans` (bool) and `remaining_today` (nullable integer); never coerce NULL to 0 or assume a fixed 10-scan limit.

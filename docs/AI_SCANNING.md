@@ -31,7 +31,8 @@ A user choosing a photo in Expo Go automatically sends its compressed JPEG (EXIF
 - `confidence`: high, medium, or low
 - `multiple_products`: when several products could match the price, keep the price empty
 - `note`: short ambiguity explanation
-- `remaining_today`: daily scan attempts remaining
+- `remaining_today`: daily scan attempts remaining when a finite allowance is configured; `null` for unlimited
+- `unlimited_scans`: true when the administrator has enabled unlimited development scans
 
 The app prepopulates name, price and category when sufficiently reliable, protects user edits from delayed responses, and **never automatically adds a product to the cart**. The user reviews and confirms all fields.
 
@@ -39,7 +40,7 @@ Manually typed product names also trigger **offline category hints** even when D
 
 ## Cost, privacy and security
 
-- An atomic Supabase quota limits each authenticated user to **10 attempts per UTC day**, including retries. This is not a global monetary spend limit: monitor the DeepSeek account budget.
+- A **Supabase Cloud administrator-controlled quota** defaults to **100 attempts per authenticated account per UTC day** during development, including retries. It supports 1–10,000 or `NULL` for unlimited. This is not a monetary spend cap: monitor DeepSeek billing.
 - The DeepSeek key stays only in hosted Supabase Edge Function secrets; it is never delivered to the phone.
 - Non-thinking mode is requested to reduce token use and latency; image detail is preserved to read shelf labels.
 - Recognition sends image content to DeepSeek under its applicable API data terms. Do not photograph personal information unnecessarily.
@@ -68,8 +69,50 @@ User-provided Android Expo Go screenshots confirm three DeepSeek image recogniti
 | Fresh Milk 1L, label ₱110.50 | Product name, ₱110.50, Dairy | Correct name, ₱110.50, Dairy | PASS |
 | Herbal Shampoo 400mL, no price visible | Product name and Personal care, **no price** | Herbal Shampoo, Personal care, blank unit price | PASS |
 
-The photographed image was sometimes displayed on another screen; recognition still matched the depicted label. The three calls consumed three user-scoped scan attempts; a hosted read-only query confirmed three current UTC-day usage records for one account (remaining 7 of 10).
+The photographed image was sometimes displayed on another screen; recognition still matched the depicted label. The three calls consumed three user-scoped scan attempts (the allowance was still 10 during that test). On October 27 the allowance was subsequently raised to 100.
 
 **QA nuance:** The Safeguard unit label `/PC` applies to the pictured `115g ×6` retail pack; it is **not** a price per individual soap bar. Current item quantity 1 represents one sellable pack.
 
-**Next checks:** Save a recognized item to the cart and verify its stored price, category and photo through checkout; test a no-photo manual entry; then assess more difficult shelves. The UI could improve clarity by showing which fields were recognized vs missing (e.g., "Name ✓ · Price missing · Category ✓"), explaining that "high" confidence can still coexist with missing price, and marking retries as an additional scan attempt.
+**Next checks:** Save a recognized item to the cart and verify its stored price, category and photo through checkout; test a no-photo manual entry; then assess more difficult shelves. The scan review now labels name/price recognition individually and warns that a retry consumes another scan attempt.
+
+## Adjustable scanning allowance — deployed October 27, 2026
+
+The migration `20261027104559_configurable_ai_scan_allowance` is applied to hosted **shop-mart**. It adds a private singleton `private.ai_scan_settings` table, updates the atomic quota RPC, and retains usage history. **The current development setting is 100 attempts per signed-in account per UTC day**, raised from 10. Tests confirmed finite and unlimited behavior within rolled-back transactions; no scan quota was consumed by those tests.
+
+To change the allowance, open **Supabase Dashboard → shop-mart → SQL Editor** and execute **one** of these administrator-only SQL statements. Do not run them from an Expo app or an authenticated mobile session.
+
+```sql
+-- 250 attempts per account/day (allowed range: 1 to 10,000):
+update private.ai_scan_settings
+set daily_limit = 250, updated_at = now()
+where singleton = true;
+```
+
+```sql
+-- Unlimited during controlled development: STILL INCURS DEEPSEEK API COSTS.
+update private.ai_scan_settings
+set daily_limit = null, updated_at = now()
+where singleton = true;
+```
+
+```sql
+-- Restore a conservative production setting, e.g. 10/day:
+update private.ai_scan_settings
+set daily_limit = 10, updated_at = now()
+where singleton = true;
+```
+
+```sql
+-- Read current limit and today's aggregate usage without changing anything:
+select daily_limit from private.ai_scan_settings where singleton = true;
+select coalesce(sum(used),0) as attempts_today
+from private.ai_scan_quota where usage_day = (now() at time zone 'UTC')::date;
+```
+
+The quota is **global configuration, per-user enforcement**: changing `daily_limit` changes the maximum for every signed-in account, but each account tracks its own usage. Existing counters carry over, reset naturally on the next **UTC day**, and are not reset by changing the allowance. Under unlimited mode, the function returns `unlimited_scans: true` and tracks usage while omitting a finite remaining count.
+
+**Security:** the settings table is in the unexposed `private` schema. Mobile users cannot read or update it. We deliberately did **not** add a client-side button that would allow anyone to disable the quota. The DeepSeek account's own funding/spending controls remain essential. Before public release, lower the limit, implement anti-abuse protections, and consider separate development/production cloud projects.
+
+## Remaining acceptance test
+
+Use an AI-prefilled product, verify its suggested name/unit price/category/photo in Cart, complete checkout and verify its persisted details in History after app restart. This confirms the end-to-end path beyond the already passed recognition-only QA.

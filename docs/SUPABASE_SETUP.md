@@ -118,8 +118,12 @@ This migration has already been applied remotely. **Do not reapply it**. It is s
 
 The hosted `analyze-product` Edge Function was deployed to **shop-mart** with `verify_jwt = true`. It checks the signed-in account, processes a transient compressed image through the optional DeepSeek paid vision provider, and returns a structured suggestion. The key is **never** passed to Expo.
 
-Applied migration `20261027100505_ai_scan_daily_quota`: private per-account daily usage records and a user-scoped quota RPC. The function returns a 503 manual-entry fallback if `DEEPSEEK_API_KEY` has not been configured. No billable OpenAI request happens in that state.
+Applied migration `20261027100505_ai_scan_daily_quota`: private per-account daily usage records and a user-scoped quota RPC. The function returns a 503 manual-entry fallback if `DEEPSEEK_API_KEY` has not been configured. No billable DeepSeek request happens in that state.
 
 See [AI_SCANNING.md](AI_SCANNING.md). **Do not reapply** either already deployed migration.
 
 The vision provider is DeepSeek's official `deepseek-flash` image-capable model through `https://api.deepseek.com/responses`. Configure the `DEEPSEEK_API_KEY` secret in hosted Supabase only; no other AI provider key is required. Per-token API charges may apply.
+
+## Development AI quota configuration — October 27, 2026
+
+Applied `20261027104559_configurable_ai_scan_allowance` to **shop-mart**. The previous 10-attempt/day restriction has been replaced by an admin-configurable limit: 100/day is active for development; 1–10,000/day and NULL (unlimited) are supported. The current account usage remains intact, and two transaction-rolled-back SQL tests verified finite and unlimited behavior. The server-side `analyze-product` function includes a boolean `unlimited_scans` indicator and a nullable `remaining_today`. Ordinary clients cannot change the cap. Refer to [AI_SCANNING.md](AI_SCANNING.md) for SQL Editor commands and cost warnings.

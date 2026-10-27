@@ -38,7 +38,7 @@
 - [ ] Validate add-to-cart and completed checkout with an AI-prefilled item (recognition evidence alone does not establish cart save)
 - [x] Implement structured name, unit price and category suggestions with strict validation and manual review
 - [x] Add offline category inference for manually entered product names
-- [x] Add per-user hosted quota (10 attempts per UTC day)
+- [x] Add admin-configurable per-user hosted AI quota (100 attempts/day for development; 1–10,000 or unlimited)
 - [x] Photo preview with manual product-name, price and category entry before cart
 - [x] Thumbnail in cart, Home and History; branded placeholder for items without photos
 - [ ] Multi-item AI result selection and review (currently flags ambiguous multiple products and leaves price blank)
@@ -48,6 +48,8 @@
 - [ ] Verify placeholder in completed purchase History and denied-camera fallback on device
 - [x] Initial AI recognition QA: Safeguard 115g ×6 ₱278.75 / Personal care, Fresh Milk 1L ₱110.50 / Dairy, Herbal Shampoo / Personal care with blank price
 - [ ] Broader recognition QA: unclear/competing price tags, category edge cases, and multiple products
+- [x] Display field-specific recognition status and clearly identify retry as another paid attempt
+- [ ] Review and lower scan allowance before production deployment
 
 ## Milestone 3 — Release readiness
 - [ ] Android and iOS physical testing

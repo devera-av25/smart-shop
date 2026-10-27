@@ -68,7 +68,7 @@ Never commit actual environment variables, service-role keys, or AI provider tok
 - After taking/selecting a photo, the app can automatically request a **product name, visibly printed unit price, and a category** from the signed-in user's Supabase Cloud Edge Function `analyze-product`.
 - Category is chosen from Groceries, Dairy, Household, Personal care and Other. **Manual product-name typing also suggests a category offline**, even with AI turned off.
 - If there is no clear price or several products are pictured, the price remains empty. The app never auto-adds items or treats AI output as confirmed.
-- A server-side quota limits each signed-in account to **10 AI attempts per UTC day**, including retries.
+- A private admin-settable quota currently allows **100 AI attempts per signed-in account per UTC day**, including retries, during development. It supports 1–10,000 or unlimited; see [AI scanning settings](docs/AI_SCANNING.md). Unlimited can incur API charges.
 - The photo is sent directly to the vision provider after selection **only when an API key is configured**; it is not persisted as a scan input. Normal cart photos are uploaded to private Supabase Storage only after Add to cart.
 - A separate DeepSeek API account and **billable API credits** are needed. DeepSeek's chat app and ChatGPT subscriptions do **not** include DeepSeek API credit. Set the provider's spend limit before entering a secret.
 - Without a provider secret, the app returns a clear message and keeps manual entry and offline category suggestions working.
