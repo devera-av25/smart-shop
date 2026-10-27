@@ -8,6 +8,8 @@ On branch `dev`, an interactive **in-memory demonstration** supports:
 - Cart quantity editing, removal, and checkout confirmation
 - Manual item entry with name, unit price and category
 - Local purchase history and spending insights
+- Branded Smart Shop dashboard with light, dark, and system appearance modes
+- Appearance preference stored locally on the device (shopping data remains in-memory)
 
 **Not yet implemented:** camera or image recognition, Supabase Auth/database, persistent data, production builds, and receipt processing.
 

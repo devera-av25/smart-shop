@@ -27,3 +27,8 @@ npm run typecheck
 npm run test:logic
 npx expo start --clear
 ```
+
+## Design identity
+- Follow [docs/BRAND.md](docs/BRAND.md) for Smart Shop color tokens and brand elements.
+- Always use `useAppTheme()` and `useUI()` for new themed screens; never hardcode light-only text/background colors.
+- Appearance preference persists with AsyncStorage; shopping data does **not** yet persist.

@@ -47,6 +47,7 @@ npx expo start
 - Editable overall PHP budget and sample shopping items
 - Manual product entry, category selection, quantity editing
 - Session-only checkout, history and category insights
+- Distinctive Smart Shop dashboard and device-saved System / Light / Dark themes (Home top-right ◐ → Appearance)
 
 This is a demo with in-memory data. **Camera scanning, Supabase integration and durable persistence are not implemented.**
 
@@ -65,3 +66,12 @@ GitHub CI runs these checks for the open development pull request.
 - SDK 58 aligns with React Native 0.88 and React 19.3.
 - To publish to Android and iOS, we'll use Expo development/production builds rather than depending on Expo Go as a shipping runtime.
 - `main` is reserved for stable code; current development lives on `dev`.
+
+## Theme QA on Android
+1. Open Home and tap the ◐ icon in the top right.
+2. Select **Dark**. Return to Cart, Add, History, Insights and Budget; text and surfaces should remain readable.
+3. Select **Light**, and confirm all screens update immediately.
+4. Select **Use device setting**, then toggle Android's system dark theme; the app should follow it.
+5. Force-close and reopen the app to verify the selected preference persists.
+
+The **theme preference is saved locally** with AsyncStorage. Budgets, carts, and purchase history are still temporary demonstration data.
