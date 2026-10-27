@@ -9,7 +9,7 @@
     "ios": "expo start --ios",
     "web": "expo start --web",
     "typecheck": "tsc --noEmit",
-    "test:logic": "node --experimental-strip-types --test tests/calculations.test.mjs"
+    "test:logic": "node --experimental-strip-types --test tests/*.test.mjs"
   },
   "dependencies": {
     "@react-native-async-storage/async-storage": "2.2.0",

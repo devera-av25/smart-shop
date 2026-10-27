@@ -100,3 +100,17 @@ Photo uploads go to private hosted Supabase Storage, **not** a local Supabase se
 - Supabase Cloud audit confirmed one privately uploaded photo linked to a cart item, plus another manual cart item with no photo.
 - Owner-only read access confirmed: the first account can view its photo, the second account cannot. The bucket is private.
 - The camera-permission denial flow, checkout + History image retention and orphan cleanup remain to be verified separately.
+
+## AI recognition setup and QA
+- See [AI_SCANNING.md](AI_SCANNING.md) for the separately billed DeepSeek API key in **Supabase Cloud** Edge Function secrets.
+- With `DEEPSEEK_API_KEY` missing, photo selection may show "AI recognition is not enabled yet"; all manual entry, offline category hints, photo uploads and checkout remain available.
+- With the key enabled, select a price-label image and verify auto-populated **name, price and category**; check that the photo is still reviewed before Add.
+- Test a product with *no visible price*: price must remain empty.
+- Test several products in one frame: the price must not be invented or automatically taken from an unrelated product.
+- Test manually typed "milk", "shampoo", and "detergent" without photos for category hints; verify touching a category chip overrides hints.
+- Test user typing during recognition: delayed AI output must not overwrite the edited value.
+- Test second account's independent quota and current configurable 100-request daily cap (do not repeatedly burn paid credits for this test; use test/mocked responses in a nonproduction environment).
+
+## Managing the scan allowance without Docker
+
+Use the **shop-mart hosted SQL Editor**, not a mobile UI or local database. The limit defaults to **100 attempts per account/day** in this development environment. To enable unlimited in development, set `private.ai_scan_settings.daily_limit = NULL` as documented in [AI_SCANNING.md](AI_SCANNING.md). To restore limits, set a number from 1 to 10,000. Only a project admin may update this private setting; running out of attempts never prevents adding products manually. Even unlimited app scans can incur DeepSeek token charges.

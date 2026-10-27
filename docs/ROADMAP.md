@@ -33,16 +33,23 @@
 ## Milestone 2 — Scan-to-cart
 - [x] Implement and test Camera + Gallery capture on Android in Expo Go (user confirmed)
 - [x] Persist private product photos in Supabase Storage with per-owner policies and item snapshots
-- [ ] Temporary scan uploads with an image-processing Edge Function
-- [ ] Structured product extraction and price validation
+- [x] Deploy authenticated DeepSeek Flash vision Edge Function for transient image analysis (no scan upload persistence)
+- [x] Validate DeepSeek Flash vision on Android with a configured API key and three real image tests (photo/price/category screenshots reviewed)
+- [x] Android acceptance of AI-prefilled cart and checkout (user confirmed; newest test purchase not separately matched in database)
+- [x] Implement structured name, unit price and category suggestions with strict validation and manual review
+- [x] Add offline category inference for manually entered product names
+- [x] Add admin-configurable per-user hosted AI quota (100 attempts/day for development; 1–10,000 or unlimited)
 - [x] Photo preview with manual product-name, price and category entry before cart
 - [x] Thumbnail in cart, Home and History; branded placeholder for items without photos
-- [ ] AI-derived multi-item review and correction
+- [ ] Multi-item AI result selection and review (currently flags ambiguous multiple products and leaves price blank)
 - [ ] Define object cleanup and retention policy for orphaned photos
 - [x] Verify a photo upload is associated with a hosted cart item; private bucket and RLS photo access checks pass
 - [x] Validate photo remains attached after checkout and appears in History after Expo Go restart (user confirmed; hosted purchase image verified)
 - [ ] Verify placeholder in completed purchase History and denied-camera fallback on device
-- [ ] Real-world AI recognition QA
+- [x] Initial AI recognition QA: Safeguard 115g ×6 ₱278.75 / Personal care, Fresh Milk 1L ₱110.50 / Dairy, Herbal Shampoo / Personal care with blank price
+- [ ] Broader recognition QA: unclear/competing price tags, category edge cases, and multiple products
+- [x] Display field-specific recognition status and clearly identify retry as another paid attempt
+- [ ] Review and lower scan allowance before production deployment
 
 ## Milestone 3 — Release readiness
 - [ ] Android and iOS physical testing
