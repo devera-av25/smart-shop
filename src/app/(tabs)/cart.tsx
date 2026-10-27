@@ -1,5 +1,6 @@
 import { router } from 'expo-router';
 import { Alert, Pressable, StyleSheet, Text, View } from 'react-native';
+import { ProductPhoto } from '@/components/ProductPhoto';
 import { Card, PrimaryButton, ProgressBar, Screen, SectionTitle, useUI } from '@/components/ui';
 import { formatPhp, remainingMinor } from '@/features/shopping/calculations';
 import { useShop } from '@/features/shopping/ShopContext';
@@ -62,7 +63,8 @@ export default function CartScreen() {
       ) : cart.map((item) => (
         <Card key={item.id}>
           <View style={ui.row}>
-            <View style={{ flex: 1, paddingRight: 12, gap: 4 }}>
+            <ProductPhoto imagePath={item.imagePath} localUri={item.localUri} label={item.name} size={68} />
+            <View style={{ flex: 1, paddingHorizontal: 7, gap: 4 }}>
               <Text style={styles.productName}>{item.name}</Text>
               <Text style={ui.label}>{item.category} · {formatPhp(item.unitPriceMinor)} each</Text>
             </View>

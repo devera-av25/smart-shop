@@ -43,7 +43,7 @@ npx expo start
 ```
 
 ## Supabase-backed mode
-The app includes optional Supabase Email authentication and persistence for budgets, active cart, completed purchases, and spending categories. The backend is **not provisioned automatically**. Apply the migration and configure `.env.local` using [Supabase setup](SUPABASE_SETUP.md) to enable cloud mode.
+The app includes optional Supabase Email authentication and persistence for budgets, active cart, completed purchases, and spending categories. The existing hosted **shop-mart** project has been provisioned and verified. Configure `.env.local` using [Supabase setup](SUPABASE_SETUP.md); do not reapply the initial migration.
 
 When environment variables are absent, the original in-memory demo is preserved.
 
@@ -51,10 +51,10 @@ When environment variables are absent, the original in-memory demo is preserved.
 - Five tabs: Home, Cart, Add, History, Insights
 - Editable overall PHP budget and sample shopping items
 - Manual product entry, category selection, quantity editing
-- Session-only checkout, history and category insights
+- Cloud-backed checkout, purchase history and category insights (when connected to `shop-mart`)
 - Distinctive Smart Shop dashboard and device-saved System / Light / Dark themes (Home top-right ◐ → Appearance)
 
-**Camera scanning, receipt parsing, and budget time periods are still unimplemented.** Hosted Supabase migration and security tests are pending user project setup.
+**Camera / Gallery capture and private image attachments are implemented.** AI extraction, receipt parsing, and budget time periods are not yet implemented. Initial hosted migrations and two-account shopping security tests passed.
 
 ## Checks
 
@@ -79,4 +79,24 @@ GitHub CI runs these checks for the open development pull request.
 4. Select **Use device setting**, then toggle Android's system dark theme; the app should follow it.
 5. Force-close and reopen the app to verify the selected preference persists.
 
-The **theme preference is saved locally** with AsyncStorage. Budgets, carts, and purchase history are still temporary demonstration data.
+The **theme preference is saved locally** with AsyncStorage. Budgets, carts, and purchase history persist in hosted Supabase when cloud mode is configured; only offline demo mode uses temporary shopping data.
+
+## Camera / gallery milestone QA (Android)
+
+1. On Add, tap **Camera** and allow access. Capture a product; ensure its actual photo appears in the review stage.
+2. Enter a name and *visible* price, pick a category, tap **Add to cart**; verify the item thumbnail shows the captured photo.
+3. Tap the thumbnail to inspect a larger version, then verify the image is still present after restarting Expo Go.
+4. Confirm checkout; verify History and Home retain the original image.
+5. Add another item manually without picking any image. Verify the branded bag illustration shows in the review stage, cart and History.
+6. Test Gallery with a previously taken image and verify it is converted into a supported JPEG.
+7. Deny camera permission; verify the app explains the problem and manual entry / Gallery remain available.
+8. Sign out and log into a different account; private photos from the previous account must not appear.
+9. Verify old purchases created before image support still show the placeholder.
+
+Photo uploads go to private hosted Supabase Storage, **not** a local Supabase server. AI detection is a later milestone.
+
+## Photo capture validation (October 27, 2026)
+- User reported that Camera and Gallery both work on Android in Expo Go.
+- Supabase Cloud audit confirmed one privately uploaded photo linked to a cart item, plus another manual cart item with no photo.
+- Owner-only read access confirmed: the first account can view its photo, the second account cannot. The bucket is private.
+- The camera-permission denial flow, checkout + History image retention and orphan cleanup remain to be verified separately.

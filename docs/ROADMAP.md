@@ -31,11 +31,18 @@
 **Milestone 1 core: validated on Android with the existing hosted shop-mart project.** Further production hardening, accessibility and privacy review remain in Release readiness.
 
 ## Milestone 2 — Scan-to-cart
-- [ ] Camera and gallery selection
-- [ ] Private temporary uploads and image processing Edge Function
+- [x] Implement and test Camera + Gallery capture on Android in Expo Go (user confirmed)
+- [x] Persist private product photos in Supabase Storage with per-owner policies and item snapshots
+- [ ] Temporary scan uploads with an image-processing Edge Function
 - [ ] Structured product extraction and price validation
-- [ ] Multi-item image review and manual correction
-- [ ] Real-world recognition QA
+- [x] Photo preview with manual product-name, price and category entry before cart
+- [x] Thumbnail in cart, Home and History; branded placeholder for items without photos
+- [ ] AI-derived multi-item review and correction
+- [ ] Define object cleanup and retention policy for orphaned photos
+- [x] Verify a photo upload is associated with a hosted cart item; private bucket and RLS photo access checks pass
+- [ ] Validate photo remains attached after checkout and appears in History on physical device
+- [ ] Verify placeholder in completed purchase History and denied-camera fallback on device
+- [ ] Real-world AI recognition QA
 
 ## Milestone 3 — Release readiness
 - [ ] Android and iOS physical testing

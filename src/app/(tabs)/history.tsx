@@ -1,4 +1,5 @@
 import { StyleSheet, Text, View } from 'react-native';
+import { ProductPhoto } from '@/components/ProductPhoto';
 import { Card, Screen, SectionTitle, useUI } from '@/components/ui';
 import { formatPhp } from '@/features/shopping/calculations';
 import { useShop } from '@/features/shopping/ShopContext';
@@ -33,7 +34,8 @@ export default function HistoryScreen() {
           </View>
           <View style={ui.divider} />
           {purchase.items.map((item) => (
-            <View style={ui.row} key={item.id}>
+            <View style={[ui.row, { gap: 12 }]} key={item.id}>
+              <ProductPhoto imagePath={item.imagePath} localUri={item.localUri} label={item.name} size={54} />
               <Text style={styles.itemName}>{item.name} × {item.quantity}</Text>
               <Text style={styles.itemTotal}>{formatPhp(item.quantity * item.unitPriceMinor)}</Text>
             </View>

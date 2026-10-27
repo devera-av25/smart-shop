@@ -11,7 +11,13 @@ On branch `dev`, an interactive **in-memory demonstration** supports:
 - Branded Smart Shop dashboard with light, dark, and system appearance modes
 - Appearance preference stored locally on the device (shopping data remains in-memory)
 
-**When Supabase is configured:** email authentication, persisted budgets, carts and purchases, and secure transactional checkout are available for testing. **Without Supabase:** the existing in-memory demo remains available. Camera or image recognition, custom period budgets, production builds and receipts are not implemented.
+**When Supabase is configured:** email authentication, persisted budgets, carts and purchases, and secure transactional checkout are available for testing. **Without Supabase:** the existing in-memory demo remains available. Camera/gallery photo attachment is available in the photo feature branch; AI image recognition, custom period budgets, production builds and receipts are not yet implemented.
+
+## Product photos — first scanner milestone
+
+A product photo can be taken with the phone camera or selected from Gallery. On the Add screen you preview the photo and **manually review** its name, price and category. A photo is optional; items entered without one receive the branded product illustration. The cart, recent purchases and History show photo thumbnails (tap to enlarge). Photo items are stored in a **private** `product-photos` bucket in hosted `shop-mart`, and checkout preserves photo paths in purchase snapshots.
+
+**Not yet implemented:** AI recognition of names or prices. No AI provider charges are incurred in this milestone. Photos are not uploaded until you tap Add to cart. There is not yet an automatic lifecycle clean-up for abandoned uploaded images.
 
 ## Supabase Cloud — shop-mart
 

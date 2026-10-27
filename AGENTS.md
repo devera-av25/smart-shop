@@ -47,3 +47,10 @@ npx expo start --clear
 - `src/features/auth/AuthContext.tsx` manages sign in and sign out.
 - `src/features/shopping/ShopContext.tsx` uses RPCs for bootstrap and idempotent checkout and user-scoped Data API calls for cart and budget operations.
 - Never claim cloud persistence is verified until hosted end-to-end security and data tests pass.
+
+## Product imagery
+- Images come from Expo SDK 58 `expo-image-picker` and `expo-image-manipulator`.
+- Cart and purchase snapshots may have `image_path`; manual items must use the branded `ProductPhoto` placeholder, never a made-up stock image.
+- Product photos are private in `shop-mart` Storage, restricted by owner UID and signed URL access. Never turn the bucket public or check in photos/secrets.
+- Never assume AI identification exists; prices and names must be reviewed or entered by the user.
+- Images remain attached to purchase snapshots after checkout. Deletion/cleanup policy for abandoned images is a future privacy task.
