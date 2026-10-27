@@ -1,5 +1,6 @@
-import { Tabs } from 'expo-router';
-import { Text, View } from 'react-native';
+import { Redirect, Tabs } from 'expo-router';
+import { ActivityIndicator, Text, View } from 'react-native';
+import { useAuth } from '@/features/auth/AuthContext';
 import { useAppTheme } from '@/theme-provider';
 
 function TabIcon({ symbol, focused, activeColor }: { symbol: string; focused: boolean; activeColor: string }) {
@@ -17,9 +18,18 @@ function TabIcon({ symbol, focused, activeColor }: { symbol: string; focused: bo
 }
 
 export default function TabLayout() {
+  const { configured, ready, session } = useAuth();
   const { colors } = useAppTheme();
   const icon = (symbol: string) => ({ focused }: { focused: boolean }) =>
     <TabIcon symbol={symbol} focused={focused} activeColor={colors.accent} />;
+
+  if (!ready) return (
+    <View style={{ flex: 1, backgroundColor: colors.background, justifyContent: 'center' }}>
+      <ActivityIndicator color={colors.primary} size="large" />
+    </View>
+  );
+  if (configured && !session) return <Redirect href="/sign-in" />;
+
   return (
     <Tabs screenOptions={{
       headerShown: false,

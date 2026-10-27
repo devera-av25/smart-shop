@@ -1,4 +1,6 @@
-import { createContext, useContext, useMemo, useState, type ReactNode } from 'react';
+import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
+import { useAuth } from '@/features/auth/AuthContext';
+import { supabase, supabaseConfigured } from '@/lib/supabase';
 import { totalItemsMinor } from './calculations';
 
 export type CartItem = {
@@ -16,18 +18,37 @@ export type Purchase = {
   totalMinor: number;
 };
 
+type CartRow = {
+  id: string;
+  name: string;
+  category: string;
+  unit_price_minor: number;
+  quantity: number;
+};
+type PurchaseRow = {
+  id: string;
+  purchased_at: string;
+  total_minor: number;
+  purchase_items: CartRow[];
+};
 type ItemDraft = Pick<CartItem, 'name' | 'category' | 'unitPriceMinor'>;
+
 type ShopState = {
+  cloudMode: boolean;
+  loading: boolean;
+  busy: boolean;
+  error: string | null;
+  refresh: () => Promise<void>;
   budgetMinor: number;
   cart: CartItem[];
   purchases: Purchase[];
   estimatedMinor: number;
   spentMinor: number;
-  setBudgetMinor: (value: number) => void;
-  addItem: (value: ItemDraft) => void;
-  changeQuantity: (id: string, delta: number) => void;
-  removeItem: (id: string) => void;
-  completeCheckout: () => boolean;
+  setBudgetMinor: (value: number) => Promise<void>;
+  addItem: (value: ItemDraft) => Promise<void>;
+  changeQuantity: (id: string, delta: number) => Promise<void>;
+  removeItem: (id: string) => Promise<void>;
+  completeCheckout: () => Promise<boolean>;
 };
 
 const ShopContext = createContext<ShopState | undefined>(undefined);
@@ -41,51 +62,192 @@ function nextId(): string {
   return Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 10);
 }
 
+function toCartItem(row: CartRow): CartItem {
+  return {
+    id: row.id, name: row.name, category: row.category,
+    unitPriceMinor: Number(row.unit_price_minor),
+    quantity: row.quantity,
+  };
+}
+
 export function ShopProvider({ children }: { children: ReactNode }) {
-  const [budgetMinor, setBudgetMinor] = useState(200000);
-  const [cart, setCart] = useState<CartItem[]>(sampleCart);
+  const { session } = useAuth();
+  const userId = session?.user.id ?? null;
+  const [budgetMinor, setBudget] = useState(supabaseConfigured ? 0 : 200000);
+  const [cart, setCart] = useState<CartItem[]>(supabaseConfigured ? [] : sampleCart);
   const [purchases, setPurchases] = useState<Purchase[]>([]);
+  const [tripId, setTripId] = useState<string | null>(null);
+  const [loading, setLoading] = useState(supabaseConfigured);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const busyRef = useRef(false);
+
   const estimatedMinor = totalItemsMinor(cart);
   const spentMinor = purchases.reduce((sum, purchase) => sum + purchase.totalMinor, 0);
 
-  function addItem(value: ItemDraft) {
-    setCart((previous) => [...previous, { ...value, quantity: 1, id: nextId() }]);
+  const refresh = useCallback(async () => {
+    const client = supabase;
+    if (!client || !userId) return;
+    setLoading(true);
+    setError(null);
+    try {
+      const ensured = await client.rpc('ensure_shopping_state');
+      if (ensured.error) throw ensured.error;
+      if (!ensured.data) throw new Error('Could not start a shopping session');
+      const activeTripId: string = ensured.data;
+
+      const [budgetResult, cartResult, purchaseResult] = await Promise.all([
+        client.from('budgets').select('amount_minor').eq('user_id', userId).eq('scope', 'overall').single(),
+        client.from('cart_items').select('id, name, category, unit_price_minor, quantity')
+          .eq('user_id', userId).eq('trip_id', activeTripId).order('created_at', { ascending: true }),
+        client.from('purchases').select(
+          'id, purchased_at, total_minor, purchase_items (id, name, category, quantity, unit_price_minor)'
+        ).eq('user_id', userId).order('purchased_at', { ascending: false }),
+      ]);
+      if (budgetResult.error) throw budgetResult.error;
+      if (cartResult.error) throw cartResult.error;
+      if (purchaseResult.error) throw purchaseResult.error;
+
+      const currentCart = (cartResult.data ?? []) as CartRow[];
+      const historic = (purchaseResult.data ?? []) as PurchaseRow[];
+
+      setTripId(activeTripId);
+      setBudget(Number(budgetResult.data.amount_minor));
+      setCart(currentCart.map(toCartItem));
+      setPurchases(historic.map((purchase) => ({
+        id: purchase.id,
+        purchasedAt: purchase.purchased_at,
+        totalMinor: Number(purchase.total_minor),
+        items: (purchase.purchase_items ?? []).map(toCartItem),
+      })));
+    } catch (problem) {
+      setError(problem instanceof Error ? problem.message : 'Failed to load shopping data');
+    } finally {
+      setLoading(false);
+    }
+  }, [userId]);
+
+  useEffect(() => {
+    if (!supabaseConfigured) return;
+    if (!userId) {
+      setBudget(0);
+      setCart([]);
+      setPurchases([]);
+      setTripId(null);
+      setLoading(false);
+      setError(null);
+      return;
+    }
+    void refresh();
+  }, [userId, refresh]);
+
+  async function write(action: () => Promise<void>): Promise<void> {
+    if (busyRef.current) throw new Error('A shopping update is already in progress');
+    busyRef.current = true;
+    setBusy(true);
+    try {
+      await action();
+    } finally {
+      busyRef.current = false;
+      setBusy(false);
+    }
   }
 
-  function changeQuantity(id: string, delta: number) {
-    setCart((previous) => previous.map((item) => item.id === id
-      ? { ...item, quantity: Math.max(1, item.quantity + delta) }
-      : item));
+  async function setBudgetMinor(value: number): Promise<void> {
+    if (!supabaseConfigured) { setBudget(value); return; }
+    const client = supabase;
+    if (!client || !userId) throw new Error('Please sign in');
+    await write(async () => {
+      const { error: mutationError } = await client.from('budgets')
+        .update({ amount_minor: value }).eq('user_id', userId).eq('scope', 'overall');
+      if (mutationError) throw mutationError;
+      await refresh();
+    });
   }
 
-  function removeItem(id: string) {
-    setCart((previous) => previous.filter((item) => item.id !== id));
+  async function addItem(value: ItemDraft): Promise<void> {
+    if (!supabaseConfigured) {
+      setCart((previous) => [...previous, { ...value, quantity: 1, id: nextId() }]);
+      return;
+    }
+    const client = supabase;
+    if (!client || !userId || !tripId) throw new Error('Shopping session is not ready');
+    await write(async () => {
+      const { error: mutationError } = await client.from('cart_items').insert({
+        user_id: userId, trip_id: tripId, name: value.name, category: value.category,
+        quantity: 1, unit_price_minor: value.unitPriceMinor,
+      });
+      if (mutationError) throw mutationError;
+      await refresh();
+    });
   }
 
-  function completeCheckout(): boolean {
+  async function changeQuantity(id: string, delta: number): Promise<void> {
+    const item = cart.find((entry) => entry.id === id);
+    if (!item) return;
+    const quantity = Math.max(1, item.quantity + delta);
+    if (quantity === item.quantity) return;
+    if (!supabaseConfigured) {
+      setCart((previous) => previous.map((entry) => entry.id === id
+        ? { ...entry, quantity } : entry));
+      return;
+    }
+    const client = supabase;
+    if (!client || !userId || !tripId) throw new Error('Shopping session is not ready');
+    await write(async () => {
+      const { error: mutationError } = await client.from('cart_items')
+        .update({ quantity }).eq('id', id).eq('trip_id', tripId).eq('user_id', userId);
+      if (mutationError) throw mutationError;
+      await refresh();
+    });
+  }
+
+  async function removeItem(id: string): Promise<void> {
+    if (!supabaseConfigured) {
+      setCart((previous) => previous.filter((entry) => entry.id !== id));
+      return;
+    }
+    const client = supabase;
+    if (!client || !userId || !tripId) throw new Error('Shopping session is not ready');
+    await write(async () => {
+      const { error: mutationError } = await client.from('cart_items')
+        .delete().eq('id', id).eq('trip_id', tripId).eq('user_id', userId);
+      if (mutationError) throw mutationError;
+      await refresh();
+    });
+  }
+
+  async function completeCheckout(): Promise<boolean> {
     if (cart.length === 0) return false;
-    const snapshot = cart.map((item) => ({ ...item }));
-    const purchase: Purchase = {
-      id: nextId(),
-      purchasedAt: new Date().toISOString(),
-      items: snapshot,
-      totalMinor: totalItemsMinor(snapshot),
-    };
-    setPurchases((previous) => [purchase, ...previous]);
-    setCart([]);
+    if (!supabaseConfigured) {
+      const snapshot = cart.map((item) => ({ ...item }));
+      setPurchases((previous) => [{
+        id: nextId(), purchasedAt: new Date().toISOString(),
+        items: snapshot, totalMinor: totalItemsMinor(snapshot),
+      }, ...previous]);
+      setCart([]);
+      return true;
+    }
+    const client = supabase;
+    if (!client || !userId || !tripId) throw new Error('Shopping session is not ready');
+    await write(async () => {
+      const { error: checkoutError } = await client.rpc('checkout_trip', { p_trip_id: tripId });
+      if (checkoutError) throw checkoutError;
+      await refresh();
+    });
     return true;
   }
 
-  const value = useMemo<ShopState>(() => ({
-    budgetMinor, cart, purchases, estimatedMinor, spentMinor, setBudgetMinor,
-    addItem, changeQuantity, removeItem, completeCheckout,
-  }), [budgetMinor, cart, purchases, estimatedMinor, spentMinor]);
-
+  const value: ShopState = {
+    cloudMode: supabaseConfigured, loading, busy, error, refresh,
+    budgetMinor, cart, purchases, estimatedMinor, spentMinor,
+    setBudgetMinor, addItem, changeQuantity, removeItem, completeCheckout,
+  };
   return <ShopContext.Provider value={value}>{children}</ShopContext.Provider>;
 }
 
 export function useShop(): ShopState {
-  const state = useContext(ShopContext);
-  if (!state) throw new Error('useShop must be inside ShopProvider');
-  return state;
+  const value = useContext(ShopContext);
+  if (!value) throw new Error('useShop must be inside ShopProvider');
+  return value;
 }

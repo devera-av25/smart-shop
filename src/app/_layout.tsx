@@ -2,6 +2,7 @@ import { Stack } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { ShopProvider } from '@/features/shopping/ShopContext';
+import { AuthProvider } from '@/features/auth/AuthContext';
 import { AppThemeProvider, useAppTheme } from '@/theme-provider';
 
 function ThemedApp() {
@@ -21,9 +22,11 @@ export default function RootLayout() {
   return (
     <SafeAreaProvider>
       <AppThemeProvider>
-        <ShopProvider>
-          <ThemedApp />
-        </ShopProvider>
+        <AuthProvider>
+          <ShopProvider>
+            <ThemedApp />
+          </ShopProvider>
+        </AuthProvider>
       </AppThemeProvider>
     </SafeAreaProvider>
   );
