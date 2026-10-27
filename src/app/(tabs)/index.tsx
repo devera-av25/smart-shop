@@ -1,5 +1,6 @@
 import { router } from 'expo-router';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { ProductPhoto } from '@/components/ProductPhoto';
 import { BrandMark, Card, PrimaryButton, ProgressBar, Screen, SectionTitle, useUI } from '@/components/ui';
 import { formatPhp, percentageUsed, remainingMinor } from '@/features/shopping/calculations';
 import { useShop } from '@/features/shopping/ShopContext';
@@ -117,8 +118,11 @@ export default function HomeScreen() {
         </Card>
       ) : purchases.slice(0, 2).map((purchase) => (
         <Card key={purchase.id}>
-          <View style={ui.row}>
-            <View style={{ gap: 4 }}>
+          <View style={[ui.row, { gap: 12 }]}>
+            <ProductPhoto imagePath={purchase.items[0]?.imagePath}
+              localUri={purchase.items[0]?.localUri}
+              label={purchase.items[0]?.name ?? 'Shopping purchase'} size={54} />
+            <View style={{ flex: 1, gap: 4 }}>
               <Text style={styles.purchaseTitle}>Shopping purchase</Text>
               <Text style={ui.label}>{new Date(purchase.purchasedAt).toLocaleDateString()} · {purchase.items.length} items</Text>
             </View>
