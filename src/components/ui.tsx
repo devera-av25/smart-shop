@@ -48,7 +48,7 @@ export function ProgressBar({ fraction, danger = false }: { fraction: number; da
   return (
     <View style={styles.progressTrack}>
       <View style={[styles.progressFill, {
-        width: (Math.min(1, Math.max(0, fraction)) * 100) + '%',
+        width: ((Math.min(1, Math.max(0, fraction)) * 100) + '%') as `${number}%`,
         backgroundColor: danger ? colors.danger : colors.primary,
       }]} />
     </View>
