@@ -28,11 +28,11 @@ export default function AddProductScreen() {
   // ShopContext already restricts these purchase snapshots to the signed-in account.
   // No second API call or provider scan is made for the history suggestions.
   const rememberedProducts = useMemo(() => getRecentProducts(purchases), [purchases]);
+  const [name, setName] = useState('');
+  const [price, setPrice] = useState('');
   const budget = getBudgetGuidance(budgetMinor, spentMinor, estimatedMinor);
   const draftMinor = parsePhpToMinor(price);
   const draftBudget = getBudgetGuidance(budgetMinor, spentMinor, estimatedMinor, draftMinor);
-  const [name, setName] = useState('');
-  const [price, setPrice] = useState('');
   const [category, setCategory] = useState('Groceries');
   const [photo, setPhoto] = useState<PhotoDraft | null>(null);
   const [preparing, setPreparing] = useState(false);
