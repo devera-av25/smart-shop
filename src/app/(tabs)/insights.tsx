@@ -258,7 +258,9 @@ export default function InsightsScreen() {
                   backgroundColor: colors.surfaceMuted,
                 }]}>
                 <View style={styles.categoryTextRow}>
-                  <Text style={styles.categoryName}>{category.name}</Text>
+                  <Text style={styles.categoryName}>{category.name}
+                    <Text style={styles.categoryPercent}>  · {Math.round(category.share * 100)}%</Text>
+                  </Text>
                   <Text style={styles.categoryAmount}>{formatPhp(category.totalMinor)}</Text>
                 </View>
                 <View style={[styles.track, { backgroundColor: colors.track }]}>
@@ -267,9 +269,7 @@ export default function InsightsScreen() {
                     backgroundColor: selectedCategory === category.name ? colors.accent : colors.primary,
                   }]} />
                 </View>
-                <Text style={styles.categoryShare}>
-                  {Math.round(category.share * 100)}% of spending · Tap to explore
-                </Text>
+
               </Pressable>
             ))}
           </Card>
@@ -439,7 +439,7 @@ const makeStyles = (colors: Palette) => StyleSheet.create({
   categoryTextRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 8 },
   categoryName: { flex: 1, color: colors.ink, fontSize: 13, fontWeight: '800' },
   categoryAmount: { color: colors.primaryDeep, fontSize: 13, fontWeight: '800' },
-  categoryShare: { color: colors.muted, fontSize: 11, lineHeight: 15 },
+  categoryPercent: { color: colors.muted, fontSize: 11, fontWeight: '700' },
   track: { height: 6, borderRadius: 6, overflow: 'hidden' },
   fill: { height: '100%', borderRadius: 6 },
   topProducts: { gap: 4 },
