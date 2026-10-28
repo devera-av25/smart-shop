@@ -109,7 +109,7 @@ export function ShopProvider({ children }: { children: ReactNode }) {
   // sign-in or account switch. This prevents one account's history/cart from
   // appearing briefly for another user while Supabase reloads owner-scoped data.
   const ownerMatches = !supabaseConfigured || (Boolean(userId) && loadedForUserId === userId);
-  const visibleCart = ownerMatches ? cart : [];
+  const visibleCart = ownerMatches && (supabaseConfigured ? Boolean(tripId) : true) ? cart : [];
   const visiblePurchases = ownerMatches ? purchases : [];
   const estimatedMinor = totalItemsMinor(visibleCart);
   const visibleTrips = ownerMatches ? trips : [];
@@ -252,6 +252,7 @@ export function ShopProvider({ children }: { children: ReactNode }) {
   async function addItem(value: ItemDraft): Promise<void> {
     const { photo, reusedImagePath, ...draft } = value;
     if (!supabaseConfigured) {
+      if (!activeTrip) throw new Error('Start a trip first');
       setCart((previous) => { const next = [...previous, {
         ...draft, quantity: 1, id: nextId(), localUri: photo?.uri ?? null,
         imagePath: !photo ? reusedImagePath ?? null : null,
@@ -259,7 +260,7 @@ export function ShopProvider({ children }: { children: ReactNode }) {
       return;
     }
     const client = supabase;
-    if (!client || !userId || !tripId) throw new Error('Shopping session is not ready');
+    if (!client || !userId || !tripId) throw new Error('Start a shopping trip first');
 
     await write(async () => {
       // Only allow reusing a photo belonging to this account's completed
