@@ -128,3 +128,21 @@ On Add, matching is intentionally **conservative** and uses only items already i
 A same-name item at another price or with another category triggers a warning that offers only Add separately or Cancel, because merging it would distort per-item costs. Differing pack counts/volumes are distinct products; not even a duplicate suggestion is shown. Product matching never automatically changes quantities, prices or categories. A save lock prevents repeated presses while waiting for the dialog or backend; errors preserve the draft so users can retry. These changes reuse the existing Supabase RLS-backed cart and do not require database migrations or billable DeepSeek requests.
 
 **Android QA scenarios:** Add the same Fresh Milk 1L at ₱110.50 twice, choose Increase quantity and verify exactly one row with quantity +1. Repeat and choose Add separately to create two rows. Try ₱120.00 for the same product; only Add separately should be offered. Scan Safeguard 115g ×6 and then 115g alone; they should remain distinct. Cancel the duplicate prompt and confirm the cart remains unchanged. Test manual and photo scanning, interrupted saves and rapid double taps.
+
+## Remember previously purchased products (Android QA pending)
+
+The **Add** screen now includes a **Buy again** section derived from completed purchases already loaded through owner-scoped Supabase RLS. The latest price, category, name/pack size, and historical thumbnail are available for reference. Tapping a previous product inserts its name and category into the review form, **clears the current price**, and leaves the user in the default Fast Scan flow. Historical photos are shown only as previews; a new cart row does not silently reuse an old photo. A separate photo can be taken normally if wanted.
+
+When typing at least two characters in the product name, matching previously purchased items appear as selectable suggestions; only an **exact normalized name** may suggest its previous category automatically. No approximate product, pack size, or historical price is committed by text matching. Selecting a historical item with a nonempty draft asks permission before replacing the unsaved name, photo, category and price.
+
+Last purchase price remains a **reference**. A user must either type the current shelf price manually or explicitly select **Use last price (confirm first)** and confirm the shelf price matches today before the old amount is copied into the input. A prior price is **never** silently reused and no item is saved until the existing **Add & scan next** flow is confirmed. The existing duplicate-quantity dialogs remain authoritative.
+
+**Costs and privacy:** This shortcut uses the current account's downloaded purchase history; opening it or typing a product name does **not** call DeepSeek or consume AI quota. Photographing a new item still invokes DeepSeek as before. Current ShopContext snapshots are hidden while changing signed-in accounts to prevent stale purchase suggestions from leaking into another user's UI. No schema migration, additional backend RPC or DeepSeek change is needed.
+
+**Android acceptance cases:** 
+1. With a completed Fresh Milk 1L purchase in History, open Add and select it from Buy again. Name/category should fill; unit price must be blank and historical price labeled.
+2. Confirm the last price **only when the current shelf price matches** and verify that the input receives the historical price only after confirmation.
+3. Type part of a historical product name. Select a suggestion; ensure variants (500mL vs 1L, single bar vs six-pack) are distinct and no guessed price is entered.
+4. Begin manually entering a different product, then select a historical item. Cancel Replace and ensure the draft stays untouched; accept Replace and confirm fields are reset safely.
+5. Add selected product at a *new* current price: existing duplicate prompts still preserve different prices. Verify Save & scan next stays on Add.
+6. Switch between two accounts and confirm only each account's purchases appear; no prior account history flashes into the next account's Add page. Verify no API quota is spent without a photo.
