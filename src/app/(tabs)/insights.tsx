@@ -61,31 +61,41 @@ export default function InsightsScreen() {
   function receipt(entry: InsightDrilldown, showItems: boolean) {
     return (
       <View key={entry.purchaseId} style={styles.receiptRow}>
-        <View style={[styles.receiptIcon, { backgroundColor: colors.surfaceMuted }]}>
-          <AppIcon name="receipt-text" size={19} color={colors.primaryDeep} />
-        </View>
-        <View style={{ flex: 1, gap: 3 }}>
-          <Text style={styles.receiptDate}>
-            {new Date(entry.purchasedAt).toLocaleDateString('en-PH', {
-              month: 'short', day: 'numeric', year: 'numeric',
-            })}
+        <View style={styles.receiptHeaderRow}>
+          <View style={[styles.receiptIcon, { backgroundColor: colors.surfaceMuted }]}>
+            <AppIcon name="receipt-text" size={19} color={colors.primaryDeep} />
+          </View>
+          <View style={styles.receiptHeaderDetails}>
+            <Text style={styles.receiptDate}>
+              {new Date(entry.purchasedAt).toLocaleDateString('en-PH', {
+                month: 'short', day: 'numeric', year: 'numeric',
+              })}
+            </Text>
+            <Text style={ui.label}>
+              {entry.items.length} {entry.items.length === 1 ? 'product' : 'products'}
+            </Text>
+          </View>
+          <Text style={styles.receiptAmount} numberOfLines={1} adjustsFontSizeToFit>
+            {formatPhp(entry.amountMinor)}
           </Text>
-          <Text style={ui.label}>
-            {entry.items.length} {entry.items.length === 1 ? 'product' : 'products'}
-          </Text>
         </View>
-        <Text style={styles.receiptAmount}>{formatPhp(entry.amountMinor)}</Text>
         {showItems && (
           <View style={[styles.receiptItems, { borderTopColor: colors.border }]}>
             {entry.items.map((item) => (
               <View key={item.id} style={styles.receiptLine}>
                 <ProductPhoto imagePath={item.imagePath} localUri={item.localUri}
-                  label={item.name} size={40} expandable={false} />
-                <View style={{ flex: 1, gap: 2 }}>
-                  <Text numberOfLines={2} style={styles.lineName}>{item.name}</Text>
-                  <Text style={ui.label}>Qty {item.quantity} · {formatPhp(item.unitPriceMinor)} each</Text>
+                  label={item.name} size={44} expandable={false} />
+                <View style={styles.receiptLineContent}>
+                  <Text style={styles.lineName}>{item.name}</Text>
+                  <View style={styles.lineMeta}>
+                    <Text style={styles.lineQuantity}>
+                      Qty {item.quantity} · {formatPhp(item.unitPriceMinor)} each
+                    </Text>
+                    <Text style={styles.linePrice}>
+                      {formatPhp(item.unitPriceMinor * item.quantity)}
+                    </Text>
+                  </View>
                 </View>
-                <Text style={styles.linePrice}>{formatPhp(item.unitPriceMinor * item.quantity)}</Text>
               </View>
             ))}
           </View>
@@ -318,9 +328,11 @@ export default function InsightsScreen() {
         <View style={styles.overlay}>
           <SafeAreaView edges={['bottom']} style={[styles.sheet, { backgroundColor: colors.background }]}>
             <View style={[styles.sheetHeader, { borderBottomColor: colors.border }]}>
-              <View style={{ flex: 1 }}>
+              <View style={styles.sheetHeadingContent}>
                 <Text style={ui.kicker}>COMPLETED PURCHASES</Text>
-                <Text style={styles.sheetTitle}>{formatPhp(totalForFilter)}</Text>
+                <Text style={styles.sheetTitle} numberOfLines={1} adjustsFontSizeToFit>
+                  {formatPhp(totalForFilter)}
+                </Text>
                 <Text style={ui.label}>{drilldown.length} matching shopping trips</Text>
               </View>
               <Pressable accessibilityRole="button" accessibilityLabel="Close purchase details"
@@ -415,23 +427,40 @@ const makeStyles = (colors: Palette) => StyleSheet.create({
   productAmount: { color: colors.primaryDeep, fontSize: 12, fontWeight: '800' },
   smallButton: { minHeight: 44, flexDirection: 'row', alignItems: 'center', gap: 4 },
   link: { color: colors.primaryDeep, fontSize: 12, fontWeight: '800' },
-  receiptRow: { flexDirection: 'row', alignItems: 'center', gap: 9, minHeight: 54, flexWrap: 'wrap' },
+  // Receipt header and item details are independent vertical rows. This avoids
+  // React Native flex-wrap squeezing peso amounts against long product names.
+  receiptRow: { gap: 10 },
+  receiptHeaderRow: { flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 48 },
+  receiptHeaderDetails: { flex: 1, minWidth: 0, gap: 3 },
   receiptIcon: { width: 37, height: 37, borderRadius: 11, justifyContent: 'center', alignItems: 'center' },
   receiptDate: { color: colors.ink, fontSize: 13, fontWeight: '800' },
-  receiptAmount: { color: colors.primaryDeep, fontSize: 13, fontWeight: '900' },
-  receiptItems: { width: '100%', borderTopWidth: 1, paddingTop: 8, gap: 8 },
-  receiptLine: { flexDirection: 'row', alignItems: 'center', gap: 9, minHeight: 44 },
-  lineName: { color: colors.ink, fontSize: 13, fontWeight: '700' },
-  linePrice: { color: colors.primaryDeep, fontSize: 12, fontWeight: '800' },
+  receiptAmount: { color: colors.primaryDeep, fontSize: 13, fontWeight: '900', flexShrink: 1,
+    textAlign: 'right', lineHeight: 21, minWidth: 74 },
+  receiptItems: { borderTopWidth: 1, paddingTop: 10, gap: 13 },
+  receiptLine: { flexDirection: 'row', alignItems: 'flex-start', gap: 10, minHeight: 48 },
+  receiptLineContent: { flex: 1, minWidth: 0, gap: 5 },
+  lineName: { color: colors.ink, fontSize: 13, lineHeight: 19, fontWeight: '700',
+    flexShrink: 1 },
+  // Item amount has its own line below the (possibly wrapped) product name.
+  // On narrow screens or with large fonts it wraps below the quantity label.
+  lineMeta: { flexDirection: 'row', justifyContent: 'space-between',
+    alignItems: 'center', flexWrap: 'wrap', columnGap: 10, rowGap: 3 },
+  lineQuantity: { color: colors.muted, fontSize: 12, lineHeight: 18, flexShrink: 1 },
+  linePrice: { color: colors.primaryDeep, fontSize: 13, lineHeight: 20, fontWeight: '900',
+    textAlign: 'right', minHeight: 20 },
   viewDetails: { flexDirection: 'row', minHeight: 44, justifyContent: 'center', alignItems: 'center', gap: 7 },
   emptyPanel: { paddingVertical: 12, alignItems: 'center', gap: 9 },
   emptyTitle: { color: colors.ink, fontWeight: '900', fontSize: 16 },
   overlay: { flex: 1, backgroundColor: '#06140C9C', justifyContent: 'flex-end' },
   sheet: { maxHeight: '83%', minHeight: '35%', borderTopLeftRadius: 24, borderTopRightRadius: 24,
     overflow: 'hidden' },
-  sheetHeader: { paddingHorizontal: 17, paddingVertical: 11, borderBottomWidth: 1,
-    flexDirection: 'row', alignItems: 'center' },
-  sheetTitle: { fontSize: 21, fontWeight: '900', color: colors.ink, flex: 1 },
+  sheetHeader: { paddingHorizontal: 17, paddingTop: 15, paddingBottom: 14,
+    borderBottomWidth: 1, flexDirection: 'row', alignItems: 'center', gap: 10 },
+  sheetHeadingContent: { flex: 1, minWidth: 0, gap: 3, paddingVertical: 2 },
+  // Never set flex:1 on the total Text: it collapses its line height in the
+  // column and clips the amount against the matching-trip label on Android.
+  sheetTitle: { fontSize: 26, lineHeight: 35, fontWeight: '900', color: colors.ink,
+    flexShrink: 1, includeFontPadding: true },
   closeButton: { width: 44, height: 44, justifyContent: 'center', alignItems: 'center' },
   modalContent: { padding: 14, paddingBottom: 28, gap: 9 },
   optionRow: { flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 55,
