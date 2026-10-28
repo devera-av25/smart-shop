@@ -212,3 +212,29 @@ This phase keeps shopping and Supabase behavior unchanged while simplifying the 
 9. Test large text/Android Back and Voice Assistant screen-reader labels across dialogs and tabs.
 
 CI: npm install, npm run typecheck, npm run test:logic, npx expo export --platform android.
+
+
+## Phase C — Interactive Insights dashboard (Android QA pending)
+
+Insights is now a compact, interactive dashboard derived **only from completed purchases** loaded in the signed-in user's existing private ShopContext. The current cart and future purchases do not count as actual spending. No new Supabase schema, network requests, charts SDK, AI calls, or Docker setup are required.
+
+- **Period tabs:** 7D, 30D (default), 90D and All. Rolling windows use inclusive *local calendar days*, including today. The comparison with the immediately preceding same-length period is shown only when prior purchase data exists; All time never invents a comparison.
+- **Spending trend:** A lightweight React Native bar chart, using the real completed-purchase totals and integer centavos. Seven-day view shows daily bars, 30D and 90D group into weekly bars, All groups into months or years for longer histories. Tap a bar to select its time window; tap again or clear to remove the filter.
+- **Categories:** Item-level category spending and shares. Tap a category for a matching-product filter; combine with a selected date bucket. The amount in the matching-purchases panel uses only filtered item lines, not the whole receipt amount.
+- **Most bought:** quantity-ranked products with prices, grouping only normalized *whole* product names so multipacks and different sizes remain distinct.
+- **Purchase detail sheet:** Tap View purchases to see actual purchase dates, product names, quantities, unit prices, stored thumbnails and exact matching amounts.
+- **Compactness and clarity:** Three leading categories/products visible; See all opens a sheet. Empty periods show an honest empty state. Unavailable previous-period comparisons show neutral text, not invented growth. Charts use theme colors, screen reader labels and at least 44dp tap surfaces.
+
+### Phase C Android QA
+
+1. Confirm Insights opens with **30D** selected, shows the correct completed purchase total and trip count, and excludes any unfinished cart.
+2. Change 7D, 30D, 90D, All. Compare totals and dates against History; a purchase exactly at the range start must count, future or outside-range purchases must not.
+3. Tap a spending bar; the matching-purchase total and list should filter to that period. Tap the same bar again or Clear to reset.
+4. Tap Dairy (or another category) and verify the matching list contains only that category's items and correct *item-level* amounts, not whole mixed-category receipt totals. Combine time and category filters.
+5. Tap View purchases; inspect product thumbnails, quantities, unit prices and totals in the sheet. Check close and Android hardware Back.
+6. Verify Most bought ranks by unit count and does **not** combine a 115g single bar with a 115g ×6 pack.
+7. Check zero-purchase 7D, fresh accounts, no prior period, and dark/light modes. There should be no fabricated comparison chart or totals.
+8. Finish a new checkout and verify new paid purchases appear in Insights; changing the unfinished cart alone should not change historical spending.
+9. Switch between two accounts and verify Insights never shows another account's history. Check small Android screens and large text.
+
+Automated QA: npm run typecheck, npm run test:logic, Android JS bundle in GitHub Actions. Keep this PR in draft until Android acceptance.
