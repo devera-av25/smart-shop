@@ -225,6 +225,15 @@ Insights is now a compact, interactive dashboard derived **only from completed p
 - **Purchase detail sheet:** Tap View purchases to see actual purchase dates, product names, quantities, unit prices, stored thumbnails and exact matching amounts.
 - **Compactness and clarity:** Three leading categories/products visible; See all opens a sheet. Empty periods show an honest empty state. Unavailable previous-period comparisons show neutral text, not invented growth. Charts use theme colors, screen reader labels and at least 44dp tap surfaces.
 
+### Insights purchase-details layout regression (reported from Android screenshot)
+
+A user screenshot showed the **completed-purchases sheet total vertically clipped against its subtitle** and item prices visually competing with long product names. The layout fix keeps the top total in a dedicated non-flexing text line (sufficient lineHeight/font padding) and puts **each product's amount in a separate meta row below its wrapping name**. Receipt header and item list have their own vertical containers, so they do not compete for horizontal space.
+
+Verify on Android:
+1. Insights → View purchases: the **full ₱2,118.50-style total** should fit vertically, with clear whitespace before the "matching shopping trips" subtitle. Check larger totals and font scaling.
+2. In mixed-item purchases, long names such as **Safeguard Floral Pink Antibacterial Bar Soap 115g ×6** may wrap to two or more lines. The per-item total should appear **below the name**, beside or below quantity/unit price, never drawn across product text.
+3. Test a narrow Android screen, large font accessibility and light/dark modes; modal scrolling still works, close button remains accessible. Compare every receipt and item amount against History to confirm no accounting change.
+
 ### Phase C Android QA
 
 1. Confirm Insights opens with **30D** selected, shows the correct completed purchase total and trip count, and excludes any unfinished cart.
