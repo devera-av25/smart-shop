@@ -111,7 +111,7 @@ export function ShopProvider({ children }: { children: ReactNode }) {
       completedAt: null, status: 'active' }]);
   const checkoutRequestKey = useRef<string | null>(null);
   const [loadedForUserId, setLoadedForUserId] = useState<string | null>(null);
-  const [tripId, setTripId] = useState<string | null>(null);
+  const [tripId, setTripId] = useState<string | null>(supabaseConfigured ? null : 'demo-trip');
   const [loading, setLoading] = useState(supabaseConfigured);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -125,7 +125,7 @@ export function ShopProvider({ children }: { children: ReactNode }) {
   const visiblePurchases = ownerMatches ? purchases : [];
   const estimatedMinor = totalItemsMinor(visibleCart);
   const visibleTrips = ownerMatches ? trips : [];
-  const currentTrip = visibleTrips.find((trip) => trip.id === (supabaseConfigured ? tripId : 'demo-trip')) ?? null;
+  const currentTrip = visibleTrips.find((trip) => trip.id === tripId) ?? null;
   const spentMinor = visiblePurchases
     .filter((purchase) => purchase.tripId === currentTrip?.id)
     .reduce((sum, purchase) => sum + purchase.totalMinor, 0);
