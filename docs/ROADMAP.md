@@ -116,7 +116,12 @@
 - [x] Derive all Insights from completed, user-scoped purchase snapshots only; integer-centavo totals and variant-safe product grouping covered by tests
 - [x] Show truthful no-history and no-comparison states, compact top-three sections, and sheet-based expansion (Android QA pending)
 
-- [ ] **Phase C Android acceptance:** chart bar/category filtering, 7/30/90/All totals, prior comparison, expanded receipts, empty states, light/dark, account switching
+- [ ] **Phase C Android acceptance:** chart bar/category filtering, 7/30/90/All totals, prior comparison, expanded receipts, empty states, light/dark, account switching; confirm 15-screen UI craft fixes (full names/amounts, distinct dialogs, chart labels, Home hierarchy)
+
+### Human-crafted visual identity and 15-screen review
+- [x] Review 15 Android screenshots across Home, Add, Cart, History, Insights, Budget and sheets; document prioritized findings in [UI craft audit](VISUAL_AUDIT_2026-10-28.md)
+- [x] Apply first craft pass to Phase C branch: purposeful shopping-ledger hierarchy, chart-label spacing, multiline names, non-overlapping prices and quieter actionable copy
+- [ ] Verify 15-screen visual consistency and accessibility on real Android device; iterate on any remaining defects before merging Phase C
 
 ### Cross-screen Android acceptance
 - [ ] Check Home / Add / Cart / History / Insights and settings on small/large devices, light/dark mode and larger text
