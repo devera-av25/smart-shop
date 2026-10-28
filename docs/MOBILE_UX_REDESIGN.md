@@ -51,8 +51,8 @@ The wizard should feel like one continuous surface with state changes, not a mul
 
 ```
 [ x ]  Add product                       [1 of 2]
-[ Thumbnail / lightweight capture preview ]
-[ Recognizing... ]    OR    [ Review details ]
+[ Compact product photo with centered circular spinner while processing ]
+[ On completion, show the editable review directly — no success banner ]
  Product name       [ editable ]
  Current shelf price[ editable ]
  Category           [ choose ]
@@ -60,7 +60,19 @@ The wizard should feel like one continuous surface with state changes, not a mul
  [ Add & scan next ]     [ Cancel ]
 ```
 
-**States:** choose source → prepare/analyze (automatically) → review/edit → saving → success (return to compact Add with confirmation). A visible loading spinner/status is sufficient while recognition is pending; don't require tapping "Next" after the result arrives. If recognition fails or is unsure, allow manual entry without discarding the photo.
+**States:** choose source → prepare/analyze (automatically with a minimal circular progress indicator over the photo) → review/edit → saving → success (return to compact Add with confirmation). When recognition finishes, directly reveal the editable fields without an extra "Next" tap or "suggestions ready" announcement. If recognition fails, allow manual entry without discarding the photo.
+
+### P0 — Minimal scan loading and result presentation (explicit user direction)
+
+- **While processing:** center a smooth theme-colored circular indeterminate spinner (`ActivityIndicator`, not an invented percentage) in the small photo preview or wizard content. Keep the surrounding layout stable, with no large status panels, bouncing cards, multiple progress messages, or technical provider branding.
+- **On success:** automatically replace the spinner with the concise editable form and detected values. No visible banners such as "DeepSeek is reading your photo", "AI suggestions ready", confidence scores, raw detection diagnostics, or per-field "detected/not detected" chatter. Do not require another tap just to proceed to review.
+- **On uncertainty:** preserve the photo and show fields requiring a shopper's input; a brief contextual hint such as "Check the price" is permitted only when actually useful, not a generic success notification. The shopper must still confirm the current shelf price before saving.
+- **On failure/timeout:** stop the spinner and show a compact, friendly action ("Couldn't read this photo" with "Enter manually" and optional "Try again"), without exposing internal exception details. A retry must be an explicit action with an honest note when it consumes an additional scan attempt; do not silently retry and incur extra provider charges.
+- **On save:** use a concise loading state in the primary button and then return to the Add launchpad with quiet confirmation; avoid competing spinners or duplicate-save taps.
+- **Accessibility:** expose an accessible processing state ("Reading product details") and announce completion/error for screen readers; don't rely solely on animation to communicate state. Respect reduced-motion settings and dark/light contrast. If the network stalls, keep manual entry accessible.
+- **Performance:** use the existing single recognition request and response path; the spinner is presentation only, not an extra analysis step. Keep preview dimensions fixed so the wizard doesn't jump when results arrive.
+
+**Acceptance:** scanning a photo shows only a centered circular loading indicator, then prefilled editable fields; the normal visual experience shows no technical AI status or diagnostic paragraphs. Errors have actionable choices; no unnecessary screen changes, extra scans, or scrolling are introduced.
 
 **Edge cases:** Android hardware Back, keyboard avoiding the action button, accidental closing with unsaved edits, selecting a different photo, quick double taps, stale AI callbacks, denied camera, invalid price, upload retries, no connectivity, duplicate dialog, and over-budget warning. Keep draft intact after save failure. Do not add billable scans to merely open/close or change wizard steps.
 
