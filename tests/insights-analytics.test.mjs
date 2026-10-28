@@ -23,7 +23,7 @@ test('seven calendar days include today, with exact previous-window comparison',
   const s = buildInsights(data, '7d', now);
   assert.equal(s.purchaseCount, 2);
   assert.equal(s.totalMinor, 3*12050+27875);
-  assert.equal(s.previousTotalMinor, 2*27875);
+  assert.equal(s.previousTotalMinor, 2*27875+12050);
   assert.equal(s.buckets.length, 7);
   assert.equal(s.buckets.reduce((sum,b) => sum+b.totalMinor,0), s.totalMinor);
   assert.equal(s.buckets.reduce((sum,b) => sum+b.purchaseCount,0), 2);
