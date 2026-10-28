@@ -21,7 +21,7 @@ export default function CartScreen() {
       'Record ' + formatPhp(estimatedMinor) +
       ' as actual spending? This confirms the purchase and clears your current cart.' +
       (budget.status === 'over-budget'
-        ? '\\n\\n⚠ Projected spending exceeds your overall budget by ' + formatPhp(budget.overByMinor) + '.'
+        ? '\n\n⚠ Projected spending exceeds your overall budget by ' + formatPhp(budget.overByMinor) + '.'
         : ''),
     [
       { text: 'Cancel', style: 'cancel' },
