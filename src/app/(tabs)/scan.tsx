@@ -8,6 +8,7 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { AppDialog, type DialogAction, type DialogConfig } from '@/components/AppDialog';
+import { AppIcon } from '@/components/AppIcon';
 import { PrimaryButton, useUI } from '@/components/ui';
 import { ProductPhoto } from '@/components/ProductPhoto';
 import { formatPhp, parsePhpToMinor } from '@/features/shopping/calculations';
@@ -487,7 +488,8 @@ export default function AddProductScreen() {
           <Pressable accessibilityRole="button" accessibilityLabel={'View cart, ' + cart.length + ' items'}
             onPress={() => router.navigate('/cart')}
             style={[styles.cartShortcut, { backgroundColor: colors.surfaceMuted, borderColor: colors.border }]}>
-            <Text style={styles.cartShortcutText}>Cart · {cart.length}</Text>
+            <AppIcon name="shopping-cart" size={18} color={colors.primaryDeep} />
+            <Text style={styles.cartShortcutText}>{cart.length}</Text>
           </Pressable>
         </View>
 
@@ -524,6 +526,7 @@ export default function AddProductScreen() {
             disabled={preparing || busy || loading}
             onPress={() => { void choosePhoto('camera'); }}
             style={[styles.choiceCard, { backgroundColor: colors.primary, opacity: preparing ? 0.55 : 1 }]}>
+            <AppIcon name="camera" size={26} color={colors.onPrimary} />
             <Text style={[styles.choiceTitle, { color: colors.onPrimary }]}>Camera</Text>
             <Text style={[styles.choiceHint, { color: colors.onPrimary }]}>Take a photo</Text>
           </Pressable>
@@ -531,6 +534,7 @@ export default function AddProductScreen() {
             disabled={preparing || busy || loading}
             onPress={() => { void choosePhoto('gallery'); }}
             style={[styles.choiceCard, { backgroundColor: colors.surface, borderColor: colors.border, borderWidth: 1 }]}>
+            <AppIcon name="images" size={26} color={colors.primaryDeep} />
             <Text style={styles.choiceTitle}>Gallery</Text>
             <Text style={styles.choiceHint}>Choose a photo</Text>
           </Pressable>
@@ -538,8 +542,11 @@ export default function AddProductScreen() {
         <Pressable accessibilityRole="button" accessibilityLabel="Enter product details manually"
           disabled={preparing || busy || loading} onPress={startManual}
           style={[styles.manualAction, { backgroundColor: colors.surface, borderColor: colors.border }]}>
-          <Text style={{ color: colors.primaryDeep, fontSize: 15, fontWeight: '800' }}>Enter manually</Text>
-          <Text style={{ color: colors.muted }}>Continue</Text>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 9 }}>
+            <AppIcon name="pencil" size={20} color={colors.primaryDeep} />
+            <Text style={{ color: colors.primaryDeep, fontSize: 15, fontWeight: '800' }}>Enter manually</Text>
+          </View>
+          <AppIcon name="chevron-right" size={21} color={colors.muted} />
         </Pressable>
         {preparing && <ActivityIndicator color={colors.primary} accessibilityLabel="Preparing photo" />}
 
@@ -587,7 +594,7 @@ export default function AddProductScreen() {
               <Pressable accessibilityRole="button" accessibilityLabel="Close product review"
                 disabled={saving} onPress={closeWizard}
                 style={[styles.closeButton, { backgroundColor: colors.surfaceMuted }]}>
-                <Text style={{ fontWeight: '800', color: colors.primaryDeep }}>Close</Text>
+                <AppIcon name="x" color={colors.primaryDeep} size={22} />
               </Pressable>
             </View>
             <ScrollView keyboardShouldPersistTaps="handled"
@@ -781,9 +788,9 @@ export default function AddProductScreen() {
 }
 
 const makeStyles = (colors: Palette) => StyleSheet.create({
-  hub: { padding: 17, paddingTop: 15, paddingBottom: 26, gap: 15 },
+  hub: { padding: 16, paddingTop: 13, paddingBottom: 24, gap: 13 },
   hubHeader: { flexDirection: 'row', alignItems: 'center', gap: 12 },
-  cartShortcut: { paddingHorizontal: 14, borderRadius: 14, borderWidth: 1, minHeight: 46,
+  cartShortcut: { flexDirection: 'row', gap: 7, paddingHorizontal: 14, borderRadius: 14, borderWidth: 1, minHeight: 46,
     justifyContent: 'center', alignItems: 'center' },
   cartShortcutText: { color: colors.primaryDeep, fontWeight: '800' },
   summary: { flexDirection: 'row', borderRadius: 19, borderWidth: 1, padding: 13, alignItems: 'center' },
@@ -794,7 +801,7 @@ const makeStyles = (colors: Palette) => StyleSheet.create({
   footnote: { fontSize: 12, color: colors.muted, lineHeight: 17 },
   groupLabel: { fontSize: 17, fontWeight: '900', color: colors.ink },
   choiceRow: { flexDirection: 'row', gap: 10 },
-  choiceCard: { flex: 1, minHeight: 106, borderRadius: 20, padding: 17, justifyContent: 'center', gap: 6 },
+  choiceCard: { flex: 1, minHeight: 104, borderRadius: 17, padding: 14, justifyContent: 'center', gap: 6 },
   choiceTitle: { fontSize: 19, fontWeight: '900', color: colors.ink },
   choiceHint: { fontSize: 12, fontWeight: '600', color: colors.muted },
   manualAction: { borderRadius: 15, borderWidth: 1, minHeight: 54, paddingHorizontal: 15,
