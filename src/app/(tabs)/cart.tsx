@@ -15,7 +15,7 @@ export default function CartScreen() {
   const ui = useUI();
   const { colors } = useAppTheme();
   const styles = makeStyles(colors);
-  const { cart, budgetMinor, spentMinor, estimatedMinor, changeQuantity, removeItem, completeCheckout, busy, loading, cloudMode, error } = useShop();
+  const { cart, budgetMinor, spentMinor, estimatedMinor, currentTrip, changeQuantity, removeItem, completeCheckout, busy, loading, error } = useShop();
   const budget = getBudgetGuidance(budgetMinor, spentMinor, estimatedMinor);
   const [dialog, setDialog] = useState<DialogConfig | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
@@ -68,7 +68,7 @@ export default function CartScreen() {
     if (cart.length === 0 || busy || loading || checkingOut) return;
     setDialog({
       title: 'Confirm checkout?',
-      message: 'Move ' + formatPhp(estimatedMinor) + ' from your planned cart to completed spending?' +
+      message: 'Record ' + formatPhp(estimatedMinor) + ' as a purchase for ' + (currentTrip?.label || 'this trip') + '? You can keep shopping at another store under the same limit.' +
         (budget.status === 'over-budget' ?
           '\n\nThis would exceed your budget by ' + formatPhp(budget.overByMinor) + '.' : ''),
       actions: [
@@ -81,18 +81,20 @@ export default function CartScreen() {
   return (
     <Screen>
       <Text style={ui.title}>My cart</Text>
-      <Text style={ui.subtitle}>Review products before checkout.</Text>
+      <Text style={ui.subtitle}>
+        {currentTrip?.label || 'Current trip'} · Checkout records a purchase without ending the trip.
+      </Text>
       {loading && <Text style={ui.subtitle}>Loading your cart…</Text>}
       {error && <Text style={{ color: colors.danger }}>{error}</Text>}
       {actionError && <Text accessibilityRole="alert" style={{ color: colors.danger }}>{actionError}</Text>}
       <Card>
         <SectionTitle>Spending overview</SectionTitle>
         <View style={ui.row}>
-          <Text style={ui.label}>Completed purchases (actual)</Text>
+          <Text style={ui.label}>Spent this trip (actual)</Text>
           <Text style={styles.remaining}>{formatPhp(spentMinor)}</Text>
         </View>
         <View style={ui.row}>
-          <Text style={ui.label}>This cart (planned, not spent)</Text>
+          <Text style={ui.label}>Current cart (planned)</Text>
           <Text style={styles.amount}>{formatPhp(estimatedMinor)}</Text>
         </View>
         {budget.hasBudget ? (
@@ -115,7 +117,7 @@ export default function CartScreen() {
         )}
         {budget.status === 'over-budget' && (
           <Text accessibilityRole="alert" style={styles.warning}>
-            Your planned total exceeds the budget by {formatPhp(budget.overByMinor)}. You can still checkout.
+            This trip would exceed its limit by {formatPhp(budget.overByMinor)}. You can still checkout.
           </Text>
         )}
         {budget.status === 'near-limit' && (
