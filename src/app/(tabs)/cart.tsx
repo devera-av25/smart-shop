@@ -2,7 +2,8 @@ import { router } from 'expo-router';
 import { Alert, Pressable, StyleSheet, Text, View } from 'react-native';
 import { ProductPhoto } from '@/components/ProductPhoto';
 import { Card, PrimaryButton, ProgressBar, Screen, SectionTitle, useUI } from '@/components/ui';
-import { formatPhp, remainingMinor } from '@/features/shopping/calculations';
+import { formatPhp } from '@/features/shopping/calculations';
+import { getBudgetGuidance } from '@/features/shopping/budget-guidance';
 import { useShop } from '@/features/shopping/ShopContext';
 import { useAppTheme } from '@/theme-provider';
 import { type Palette } from '@/theme';
@@ -12,11 +13,17 @@ export default function CartScreen() {
   const { colors } = useAppTheme();
   const styles = makeStyles(colors);
   const { cart, budgetMinor, spentMinor, estimatedMinor, changeQuantity, removeItem, completeCheckout, busy, loading, cloudMode, error } = useShop();
-  const projected = remainingMinor(budgetMinor, spentMinor, estimatedMinor);
+  const budget = getBudgetGuidance(budgetMinor, spentMinor, estimatedMinor);
 
   function confirmCheckout() {
     if (cart.length === 0 || busy || loading) return;
-    Alert.alert('Confirm purchase', 'Record ' + formatPhp(estimatedMinor) + ' as actual spending? This confirms the purchase and clears your current cart.', [
+    Alert.alert('Confirm purchase',
+      'Record ' + formatPhp(estimatedMinor) +
+      ' as actual spending? This confirms the purchase and clears your current cart.' +
+      (budget.status === 'over-budget'
+        ? '\\n\\n⚠ Projected spending exceeds your overall budget by ' + formatPhp(budget.overByMinor) + '.'
+        : ''),
+    [
       { text: 'Cancel', style: 'cancel' },
       { text: 'Confirm', onPress: () => {
         void (async () => {
@@ -38,21 +45,46 @@ export default function CartScreen() {
       {loading && <Text style={ui.subtitle}>Loading your cart…</Text>}
       {error && <Text style={{ color: colors.danger }}>{error}</Text>}
       <Card>
+        <SectionTitle>Budget before checkout</SectionTitle>
         <View style={ui.row}>
-          <Text style={ui.label}>Estimated cart total</Text>
+          <Text style={ui.label}>Completed purchases (actual)</Text>
+          <Text style={styles.remaining}>{formatPhp(spentMinor)}</Text>
+        </View>
+        <View style={ui.row}>
+          <Text style={ui.label}>This cart (planned, not spent)</Text>
           <Text style={styles.amount}>{formatPhp(estimatedMinor)}</Text>
         </View>
-        <ProgressBar
-          fraction={budgetMinor > 0 ? (spentMinor + estimatedMinor) / budgetMinor : 0}
-          danger={projected < 0}
-        />
-        <View style={ui.row}>
-          <Text style={ui.label}>Remaining after checkout</Text>
-          <Text style={[styles.remaining, projected < 0 && { color: colors.danger }]}>
-            {formatPhp(projected)}
+        {budget.hasBudget ? (
+          <>
+            <ProgressBar fraction={budget.progressFraction} danger={budget.status === 'over-budget'} />
+            <View style={ui.row}>
+              <Text style={ui.label}>Remaining if you checkout</Text>
+              <Text style={[styles.remaining, budget.status === 'over-budget' && { color: colors.danger }]}>
+                {formatPhp(budget.projectedRemainingMinor)}
+              </Text>
+            </View>
+          </>
+        ) : (
+          <Pressable accessibilityRole="button" onPress={() => router.push('/budget')}>
+            <Text style={styles.link}>Set an overall budget to track your spending ↗</Text>
+          </Pressable>
+        )}
+        {budget.status === 'over-budget' && (
+          <Text accessibilityRole="alert" style={styles.warning}>
+            ⚠ Your planned total exceeds the budget by {formatPhp(budget.overByMinor)}. You can still checkout.
           </Text>
-        </View>
-        {projected < 0 && <Text style={styles.warning}>⚠ This cart exceeds your remaining budget.</Text>}
+        )}
+        {budget.status === 'near-limit' && (
+          <Text style={[styles.warning, { color: colors.warning }]}>
+            ⚠ You are approaching your budget limit (80% or more planned).
+          </Text>
+        )}
+        {budget.status === 'at-limit' && (
+          <Text style={[styles.warning, { color: colors.warning }]}>
+            Your completed purchases and cart use the full budget.
+          </Text>
+        )}
+        <Text style={ui.label}>Cart totals are forecasts. Only confirmed checkout moves them into actual spending.</Text>
       </Card>
       <View style={ui.row}>
         <SectionTitle>Products ({cart.length})</SectionTitle>
