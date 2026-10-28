@@ -142,13 +142,15 @@ export default function CartScreen() {
         <Card><Text style={ui.subtitle}>Your cart is empty. Add a product manually to begin.</Text></Card>
       ) : cart.map((item) => (
         <Card key={item.id}>
-          <View style={ui.row}>
-            <ProductPhoto imagePath={item.imagePath} localUri={item.localUri} label={item.name} size={68} />
-            <View style={{ flex: 1, paddingHorizontal: 7, gap: 4 }}>
+          <View style={styles.productTopRow}>
+            <ProductPhoto imagePath={item.imagePath} localUri={item.localUri} label={item.name} size={62} />
+            <View style={styles.productDetails}>
               <Text style={styles.productName}>{item.name}</Text>
-              <Text style={ui.label}>{item.category} · {formatPhp(item.unitPriceMinor)} each</Text>
+              <View style={styles.productPriceRow}>
+                <Text style={styles.productMeta}>{item.category} · {formatPhp(item.unitPriceMinor)} each</Text>
+                <Text style={styles.productTotal}>{formatPhp(item.unitPriceMinor * item.quantity)}</Text>
+              </View>
             </View>
-            <Text style={styles.productTotal}>{formatPhp(item.unitPriceMinor * item.quantity)}</Text>
           </View>
           <View style={ui.row}>
             <Pressable accessibilityRole="button" accessibilityLabel={'Remove ' + item.name}
@@ -186,8 +188,14 @@ const makeStyles = (colors: Palette) => StyleSheet.create({
   remaining: { fontWeight: '800', color: colors.primaryDeep },
   warning: { fontSize: 13, color: colors.danger, fontWeight: '700' },
   link: { color: colors.primary, fontWeight: '700', fontSize: 13 },
-  productName: { color: colors.ink, fontWeight: '800', fontSize: 16 },
-  productTotal: { color: colors.ink, fontWeight: '800', fontSize: 15 },
+  productTopRow: { flexDirection: 'row', alignItems: 'flex-start', gap: 11 },
+  productDetails: { flex: 1, minWidth: 0, gap: 7 },
+  productName: { color: colors.ink, fontWeight: '800', fontSize: 15, lineHeight: 21 },
+  productPriceRow: { flexDirection: 'row', alignItems: 'center',
+    justifyContent: 'space-between', flexWrap: 'wrap', columnGap: 10, rowGap: 5 },
+  productMeta: { color: colors.muted, fontSize: 12, lineHeight: 18, flexShrink: 1 },
+  productTotal: { color: colors.primaryDeep, fontWeight: '900', fontSize: 14,
+    lineHeight: 20, textAlign: 'right' },
   remove: { color: colors.danger, fontSize: 13, fontWeight: '700', paddingVertical: 8 },
   quantityControls: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   qtyButton: { backgroundColor: colors.surfaceMuted, borderRadius: 12, width: 44, height: 44, justifyContent: 'center', alignItems: 'center' },
