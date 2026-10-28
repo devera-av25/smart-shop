@@ -5,6 +5,7 @@ import { AppIcon } from '@/components/AppIcon';
 import { ProductPhoto } from '@/components/ProductPhoto';
 import { Card, Screen, SectionTitle, useUI } from '@/components/ui';
 import { formatPhp } from '@/features/shopping/calculations';
+import { summarizeTrips } from '@/features/shopping/trip-insights';
 import {
   buildInsights, filterInsightPurchases, type InsightsPeriod, type InsightDrilldown,
 } from '@/features/shopping/insights-analytics';
@@ -21,15 +22,23 @@ export default function InsightsScreen() {
   const ui = useUI();
   const { colors } = useAppTheme();
   const styles = makeStyles(colors);
-  const { purchases, loading, error } = useShop();
+  const { purchases, trips, loading, error } = useShop();
   const [period, setPeriod] = useState<InsightsPeriod>('30d');
   const [selectedBucket, setSelectedBucket] = useState<string | null>(null);
   const [selectedCategory, setSelectedCategory] = useState<string | null>(null);
   const [detailModal, setDetailModal] = useState(false);
   const [moreCategories, setMoreCategories] = useState(false);
   const [moreProducts, setMoreProducts] = useState(false);
+  const [allTripsOpen, setAllTripsOpen] = useState(false);
+  const [selectedTrip, setSelectedTrip] = useState<string | null>(null);
 
   const summary = useMemo(() => buildInsights(purchases, period), [purchases, period]);
+  const tripSummaries = useMemo(() => summarizeTrips(trips, purchases), [trips, purchases]);
+  const overBudgetTrips = tripSummaries.filter((item) => item.budgetMinor !== null &&
+    item.overByMinor > 0);
+  const selectedTripInfo = tripSummaries.find((trip) => trip.id === selectedTrip);
+  const selectedTripPurchases = purchases.filter((purchase) =>
+    purchase.tripId === selectedTrip);
   const drilldown = useMemo(
     () => filterInsightPurchases(summary, selectedCategory, selectedBucket),
     [summary, selectedCategory, selectedBucket],
@@ -178,6 +187,52 @@ export default function InsightsScreen() {
           )}
         </View>
       </Card>
+
+      {tripSummaries.length > 0 && (
+        <Card>
+          <View style={styles.sectionHeader}>
+            <SectionTitle>Shopping trips</SectionTitle>
+            <Pressable accessibilityRole="button" accessibilityLabel="Explore all shopping trips"
+              style={styles.smallButton} onPress={() => setAllTripsOpen(true)}>
+              <Text style={styles.link}>See all</Text>
+              <AppIcon name="arrow-up-right" color={colors.primaryDeep} size={16} />
+            </Pressable>
+          </View>
+          <Text style={ui.label}>
+            {overBudgetTrips.length
+              ? overBudgetTrips.length + ' trip(s) above their limit'
+              : 'Compare budgets for each shopping occasion'}
+          </Text>
+          {tripSummaries.slice(0, 3).map((trip) => (
+            <Pressable key={trip.id} accessibilityRole="button"
+              accessibilityLabel={trip.label + ', spent ' + formatPhp(trip.spentMinor) +
+                (trip.overByMinor ? ', over budget by ' + formatPhp(trip.overByMinor) : '')}
+              onPress={() => { setSelectedTrip(trip.id); setAllTripsOpen(true); }}
+              style={[styles.tripRow, { borderTopColor: colors.border }]}>
+              <View style={[styles.tripIcon, { backgroundColor: colors.surfaceMuted }]}>
+                <AppIcon name="shopping-bag" color={colors.primaryDeep} size={20} />
+              </View>
+              <View style={styles.tripRowDetails}>
+                <Text style={styles.tripName} numberOfLines={2}>{trip.label}</Text>
+                <Text style={ui.label}>
+                  {new Date(trip.createdAt).toLocaleDateString('en-PH', { month:'short',day:'numeric' })}
+                  {' · '}{trip.checkouts} checkouts
+                </Text>
+              </View>
+              <View style={{ alignItems: 'flex-end', gap: 3 }}>
+                <Text style={styles.tripAmount}>{formatPhp(trip.spentMinor)}</Text>
+                <Text style={[styles.tripDelta, trip.overByMinor > 0 && {
+                  color: colors.danger,
+                }]}>
+                  {trip.budgetMinor === null ? 'No recorded limit' :
+                    trip.overByMinor > 0 ? 'Over ' + formatPhp(trip.overByMinor) :
+                    'Limit ' + formatPhp(trip.budgetMinor)}
+                </Text>
+              </View>
+            </Pressable>
+          ))}
+        </Card>
+      )}
 
       {summary.purchaseCount === 0 ? (
         <Card>
@@ -336,6 +391,85 @@ export default function InsightsScreen() {
         </Card>
       )}
 
+      <Modal visible={allTripsOpen} transparent animationType="slide"
+        onRequestClose={() => { setAllTripsOpen(false); setSelectedTrip(null); }}>
+        <View style={styles.overlay}>
+          <SafeAreaView edges={['bottom']} style={[styles.sheet, { backgroundColor: colors.background }]}>
+            <View style={[styles.sheetHeader, { borderBottomColor: colors.border }]}>
+              <View style={{ flex: 1 }}>
+                <Text style={ui.kicker}>SHOPPING OCCASIONS</Text>
+                <Text style={styles.sheetTitle}>
+                  {selectedTripInfo?.label || 'Your trips'}
+                </Text>
+              </View>
+              <Pressable accessibilityRole="button" accessibilityLabel="Close trip details"
+                onPress={() => { setAllTripsOpen(false); setSelectedTrip(null); }}
+                style={styles.closeButton}>
+                <AppIcon name="x" size={22} color={colors.primaryDeep} />
+              </Pressable>
+            </View>
+            <ScrollView contentContainerStyle={styles.modalContent}>
+              {selectedTripInfo ? (
+                <>
+                  <Pressable accessibilityRole="button" onPress={() => setSelectedTrip(null)}
+                    style={styles.smallButton}>
+                    <AppIcon name="arrow-left" color={colors.primaryDeep} size={18}/>
+                    <Text style={styles.link}>All trips</Text>
+                  </Pressable>
+                  <Card>
+                    <Text style={ui.label}>ACTUALLY SPENT</Text>
+                    <Text style={[styles.tripBigAmount, { color: colors.ink }]}
+                      numberOfLines={1} adjustsFontSizeToFit>
+                      {formatPhp(selectedTripInfo.spentMinor)}
+                    </Text>
+                    <Text style={ui.label}>
+                      {selectedTripInfo.budgetMinor === null ? 'No budget recorded for this trip' :
+                        'Planned limit ' + formatPhp(selectedTripInfo.budgetMinor)}
+                    </Text>
+                    {selectedTripInfo.budgetMinor !== null && (
+                      <Text style={{ color: selectedTripInfo.overByMinor ? colors.danger : colors.primaryDeep,
+                        fontWeight: '900' }}>
+                        {selectedTripInfo.overByMinor ?
+                          formatPhp(selectedTripInfo.overByMinor) + ' over limit' :
+                          formatPhp(selectedTripInfo.remainingMinor ?? 0) + ' remaining'}
+                      </Text>
+                    )}
+                  </Card>
+                  {selectedTripPurchases.length === 0 ? (
+                    <Card><Text style={ui.subtitle}>No completed purchases for this trip yet.</Text></Card>
+                  ) : selectedTripPurchases.map((purchase) => (
+                    <Card key={purchase.id}>
+                      {receipt({
+                        purchaseId: purchase.id, purchasedAt: purchase.purchasedAt,
+                        amountMinor: purchase.totalMinor, items: purchase.items,
+                      }, true)}
+                    </Card>
+                  ))}
+                </>
+              ) : tripSummaries.map((trip) => (
+                <Pressable key={trip.id} accessibilityRole="button"
+                  accessibilityLabel={'Open trip ' + trip.label}
+                  style={[styles.optionRow, { backgroundColor: colors.surface }]}
+                  onPress={() => setSelectedTrip(trip.id)}>
+                  <View style={{ flex: 1, gap: 3 }}>
+                    <Text style={styles.tripName}>{trip.label}</Text>
+                    <Text style={ui.label}>
+                      {new Date(trip.createdAt).toLocaleDateString('en-PH')}
+                      {' · '}{trip.checkouts} checkouts · {trip.status}
+                    </Text>
+                    {trip.overByMinor > 0 &&
+                      <Text style={{ color: colors.danger, fontSize: 12, fontWeight: '800' }}>
+                        {formatPhp(trip.overByMinor)} over budget
+                      </Text>}
+                  </View>
+                  <Text style={styles.tripAmount}>{formatPhp(trip.spentMinor)}</Text>
+                </Pressable>
+              ))}
+            </ScrollView>
+          </SafeAreaView>
+        </View>
+      </Modal>
+
       <Modal visible={detailModal} transparent animationType="slide"
         onRequestClose={() => setDetailModal(false)}>
         <View style={styles.overlay}>
@@ -403,6 +537,15 @@ export default function InsightsScreen() {
 }
 
 const makeStyles = (colors: Palette) => StyleSheet.create({
+  tripBigAmount: { fontSize: 28, fontWeight: '900', lineHeight: 37 },
+  tripRow: { flexDirection: 'row', alignItems: 'center', gap: 9, minHeight: 64,
+    borderTopWidth: StyleSheet.hairlineWidth, paddingVertical: 8 },
+  tripIcon: { width: 36, height: 36, borderRadius: 11, alignItems: 'center',
+    justifyContent: 'center' },
+  tripRowDetails: { flex: 1, gap: 4, minWidth: 0 },
+  tripName: { color: colors.ink, fontWeight: '800', fontSize: 13 },
+  tripAmount: { color: colors.primaryDeep, fontWeight: '900', fontSize: 13 },
+  tripDelta: { color: colors.muted, fontSize: 11, fontWeight: '800' },
   header: { flexDirection: 'row', alignItems: 'center' },
   headerIcon: { width: 44, height: 44, borderRadius: 14, justifyContent: 'center', alignItems: 'center' },
   periodTabs: { flexDirection: 'row', borderRadius: 15, padding: 4, gap: 4 },

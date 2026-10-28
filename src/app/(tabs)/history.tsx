@@ -12,7 +12,7 @@ export default function HistoryScreen() {
   const ui = useUI();
   const { colors } = useAppTheme();
   const styles = makeStyles(colors);
-  const { purchases, loading, error } = useShop();
+  const { purchases, trips, loading, error } = useShop();
   const [expanded, setExpanded] = useState<string[]>([]);
 
   function toggle(id: string) {
@@ -46,7 +46,11 @@ export default function HistoryScreen() {
               <View style={{ flex: 1, gap: 3 }}>
                 <Text style={styles.date}>{new Date(purchase.purchasedAt).toLocaleDateString('en-PH',
                   { year: 'numeric', month: 'short', day: 'numeric' })}</Text>
-                <Text style={ui.label}>{purchase.items.length} products</Text>
+                <Text style={ui.label}>
+                  {trips.find((trip) => trip.id === purchase.tripId)?.label
+                    ? trips.find((trip) => trip.id === purchase.tripId)?.label + ' · ' : ''}
+                  {purchase.items.length} products
+                </Text>
               </View>
               <View style={{ alignItems: 'flex-end', gap: 4 }}>
                 <Text style={styles.total}>{formatPhp(purchase.totalMinor)}</Text>

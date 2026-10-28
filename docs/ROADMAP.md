@@ -20,7 +20,7 @@
 - [x] Implement optional Supabase Auth client and sign-in screen
 - [x] Test Supabase Auth and account separation against two real users (user confirmed; owner-scoped SQL checks passed)
 - [x] Add persistent overall budget and single active shopping-trip adapter
-- [ ] Implement budget periods and multiple trip budgets
+- [x] Implement independent per-trip budgets with multiple checkouts per trip (Android QA pending)
 - [x] Implement persisted shopping cart operations for configured accounts
 - [x] Test cart persistence after physical-device relaunch (user confirmed)
 - [x] Implement idempotent checkout RPC and purchase history snapshot schema
@@ -127,6 +127,21 @@
 - [ ] Check Home / Add / Cart / History / Insights and settings on small/large devices, light/dark mode and larger text
 - [ ] Verify core Add interactions require no mandatory scrolling in normal viewport; record tap path and photo-to-cart regression
 - [ ] Confirm product-image reuse, duplicate choice, shelf-price verification, budget forecast, checkout and RLS account isolation remain unchanged
+
+## Milestone 4B — Trip-based spending plans (device acceptance pending)
+
+**Product decision:** A budget belongs to a shopping occasion, not a calendar month or lifetime. One trip can include multiple stores and distinct checkouts. A user may set or edit the current trip's optional spending limit *without starting another trip*. Starting a new trip archives the previous occasion with its purchases and budget. Exceeding a limit warns but never blocks purchases.
+
+- [x] Add optional trip name and optional budget, preserve unknown historical trip budgets as unknown rather than fabricating snapshots
+- [x] Support multiple atomic, idempotent checkouts under one active trip with distinct receipt IDs
+- [x] Provide edit-current-trip and Start new trip workflows; never silently discard cart products
+- [x] Compute Home, Add and Cart budget forecasts from the active trip's paid checkouts and planned cart; show completed lifetime spending separately in Insights
+- [x] Include per-trip budget vs actual, over-budget amounts, and drilldown into every checkout in Insights
+- [x] Add owner-scoped RLS for active-trip editing and security-definer RPCs for checkout/start-new-trip
+- [x] Hosted shop-mart migration applied; verified two trip columns, checkout key, two RPCs, active-trip update policy, two column-level grants, checkout index and all 7 existing purchase receipts preserved
+- [ ] Android acceptance: Sunday multi-store checkouts share one budget; Wednesday new budget resets only the active view; no purchase history is lost
+- [ ] Android acceptance: over-budget warning never blocks checkout, and overrun appears under the matching historical trip in Insights
+- [ ] Android acceptance: budget editing without starting new trip, optional trip name, no-limit trip, and no-cart-loss guard
 
 ## Milestone 5 — Release readiness
 - [ ] Android and iOS physical testing
