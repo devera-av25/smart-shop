@@ -2,12 +2,17 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { router } from 'expo-router';
 import * as ImagePicker from 'expo-image-picker';
 import { ImageManipulator, SaveFormat } from 'expo-image-manipulator';
-import { Alert, Image, Keyboard, Pressable, StyleSheet, Text, TextInput, View, type ScrollViewInstance } from 'react-native';
-import { Card, PrimaryButton, Screen, SectionTitle, useUI } from '@/components/ui';
+import {
+  AccessibilityInfo, ActivityIndicator, Image, Keyboard, KeyboardAvoidingView, Modal,
+  Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View,
+} from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
+import { AppDialog, type DialogAction, type DialogConfig } from '@/components/AppDialog';
+import { PrimaryButton, useUI } from '@/components/ui';
 import { ProductPhoto } from '@/components/ProductPhoto';
 import { formatPhp, parsePhpToMinor } from '@/features/shopping/calculations';
 import { getBudgetGuidance } from '@/features/shopping/budget-guidance';
-import { analyzeProductPhoto, type ScanSuggestion } from '@/features/shopping/analyze-product';
+import { analyzeProductPhoto } from '@/features/shopping/analyze-product';
 import { SHOP_CATEGORIES, suggestCategory } from '@/features/shopping/category-suggestions';
 import { findCartDuplicate, normalizeItemName } from '@/features/shopping/cart-duplicates';
 import { useAuth } from '@/features/auth/AuthContext';
@@ -19,230 +24,361 @@ import { useShop, type PhotoDraft } from '@/features/shopping/ShopContext';
 import { useAppTheme } from '@/theme-provider';
 import { type Palette } from '@/theme';
 
-const categories = SHOP_CATEGORIES;
+type PreviousImage = { key: string; path: string; ownerId: string };
 
 export default function AddProductScreen() {
   const ui = useUI();
   const { colors } = useAppTheme();
+  const styles = makeStyles(colors);
   const { session } = useAuth();
   const userId = session?.user.id ?? null;
-  const styles = makeStyles(colors);
-  const { addItem, changeQuantity, cart, purchases, budgetMinor, spentMinor, estimatedMinor, loading, busy, error } = useShop();
-  // ShopContext already restricts these purchase snapshots to the signed-in account.
-  // No second API call or provider scan is made for the history suggestions.
+  const {
+    addItem, changeQuantity, cart, purchases, budgetMinor, spentMinor,
+    estimatedMinor, loading, busy, error,
+  } = useShop();
+
   const rememberedProducts = useMemo(() => getRecentProducts(purchases), [purchases]);
+  const budget = getBudgetGuidance(budgetMinor, spentMinor, estimatedMinor);
   const [name, setName] = useState('');
   const [price, setPrice] = useState('');
-  const budget = getBudgetGuidance(budgetMinor, spentMinor, estimatedMinor);
-  const draftMinor = parsePhpToMinor(price);
-  const draftBudget = getBudgetGuidance(budgetMinor, spentMinor, estimatedMinor, draftMinor);
   const [category, setCategory] = useState('Groceries');
   const [photo, setPhoto] = useState<PhotoDraft | null>(null);
-  const [reusedImage, setReusedImage] = useState<{ key: string; path: string; ownerId: string } | null>(null);
-  // A historical photo is valid only for the account and exact sellable
-  // product selected. Editing the product name invalidates the association.
-  const reusedImagePath = reusedImage && reusedImage.ownerId === userId &&
-    normalizeItemName(name) === reusedImage.key && !photo ? reusedImage.path : null;
+  const [previousImage, setPreviousImage] = useState<PreviousImage | null>(null);
+  const [wizardOpen, setWizardOpen] = useState(false);
+  const [draftOwnerId, setDraftOwnerId] = useState(userId);
+  const [allRecentOpen, setAllRecentOpen] = useState(false);
+  const [imageExpanded, setImageExpanded] = useState(false);
   const [preparing, setPreparing] = useState(false);
-  const [saving, setSaving] = useState(false);
-  const savingRef = useRef(false);
-  const screenRef = useRef<ScrollViewInstance>(null); // Prevent two rapid taps from creating duplicate cart entries.
-  const [savedNotice, setSavedNotice] = useState<string | null>(null);
-  const [showAllRecent, setShowAllRecent] = useState(false);
   const [scanning, setScanning] = useState(false);
-  const [scanMessage, setScanMessage] = useState<string | null>(null);
-  const [suggestion, setSuggestion] = useState<ScanSuggestion | null>(null);
+  const [scanFailed, setScanFailed] = useState(false);
+  const [needsPriceReview, setNeedsPriceReview] = useState(false);
+  const [multipleProducts, setMultipleProducts] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const [saveError, setSaveError] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
+  const [dialog, setDialog] = useState<DialogConfig | null>(null);
+  const savingRef = useRef(false);
+  const scanningRef = useRef(false);
+  const pendingRecognition = useRef<{ selected: PhotoDraft; version: number } | null>(null);
+  const preparationRef = useRef(false);
   const scanVersion = useRef(0);
-  const scanActive = useRef(false);
-  const userEdited = useRef({ name: false, price: false, category: false });
+  const edited = useRef({ name: false, category: false, price: false });
 
-  // Do not leave another signed-in user's draft or cached thumbnail on screen.
-  useEffect(() => {
+  const reusedImagePath = previousImage && previousImage.ownerId === userId &&
+    previousImage.key === normalizeItemName(name) && !photo ? previousImage.path : null;
+  const exactHistoryMatch = findExactRecentProduct(rememberedProducts, name);
+  const historySuggestions = useMemo(
+    () => searchRecentProducts(rememberedProducts, name), [rememberedProducts, name],
+  );
+  const draftMinor = parsePhpToMinor(price);
+  const preview = getBudgetGuidance(budgetMinor, spentMinor, estimatedMinor, draftMinor);
+
+  function resetDraft() {
     ++scanVersion.current;
+    pendingRecognition.current = null;
     setPhoto(null);
-    setReusedImage(null);
+    setPreviousImage(null);
     setName('');
     setPrice('');
     setCategory('Groceries');
-    setSuggestion(null);
-    setScanMessage(null);
-    setSavedNotice(null);
-    userEdited.current = { name: false, price: false, category: false };
-  }, [userId]);
-  const exactHistoryMatch = findExactRecentProduct(rememberedProducts, name);
-  const historySuggestions = useMemo(
-    () => searchRecentProducts(rememberedProducts, name),
-    [rememberedProducts, name],
-  );
-
-  async function analyzePhoto(photoToAnalyze: PhotoDraft, version: number) {
-    if (scanActive.current) return; // Avoid duplicate billable provider calls.
-    scanActive.current = true;
-    setScanning(true);
-    setScanMessage('Recognizing product, price and category…');
-    try {
-      const detected = await analyzeProductPhoto(photoToAnalyze.base64);
-      if (scanVersion.current !== version) return;
-      setSuggestion(detected);
-      if (!userEdited.current.name && detected.productName) setName(detected.productName);
-      if (!userEdited.current.price && detected.priceText) setPrice(detected.priceText);
-      if (!userEdited.current.category && !userEdited.current.name) setCategory(detected.category);
-      const priceStatus = detected.priceText
-        ? 'Check that the suggested unit price matches the photo.'
-        : 'No reliable unit price detected. Enter the actual shelf price before saving.';
-      setScanMessage((detected.multipleProducts
-        ? 'Several products detected. Choose one item and confirm its details. '
-        : '') + priceStatus + (detected.note ? ' ' + detected.note : ''));
-    } catch (problem) {
-      if (scanVersion.current !== version) return;
-      setScanMessage(problem instanceof Error ? problem.message : 'AI unavailable. Manual entry is ready.');
-    } finally {
-      scanActive.current = false;
-      if (scanVersion.current === version) setScanning(false);
-    }
+    setScanFailed(false);
+    setNeedsPriceReview(false);
+    setMultipleProducts(false);
+    setSaveError(null);
+    setScanning(false);
+    edited.current = { name: false, category: false, price: false };
   }
 
-  function onNameChanged(value: string) {
-    userEdited.current.name = true;
-    setSavedNotice(null);
-    setName(value);
-    if (reusedImage && normalizeItemName(value) !== reusedImage.key) {
-      setReusedImage(null);
-    }
-    if (!userEdited.current.category) {
-      // Reuse a prior category only when the complete product name matches.
-      // Partial matches remain suggestions that the shopper must select.
-      const historical = findExactRecentProduct(rememberedProducts, value);
-      setCategory(historical?.category ?? suggestCategory(value) ?? 'Groceries');
-    }
-  }
-
-
-  function applyRememberedProduct(item: RememberedProduct) {
-    if (savingRef.current || preparing || scanning || scanActive.current || busy) return;
-    const restored = rememberedProductDraft(item);
+  // Clear both image and editable draft immediately when the signed-in owner changes.
+  useEffect(() => {
     ++scanVersion.current;
-    userEdited.current = { name: true, price: false, category: true };
+    pendingRecognition.current = null;
+    setWizardOpen(false);
+    setDraftOwnerId(userId);
+    setAllRecentOpen(false);
+    setImageExpanded(false);
+    setDialog(null);
     setPhoto(null);
-    // Reuse the private historical image reference. No DeepSeek call or upload.
-    setReusedImage(item.imagePath && userId
-      ? { key: item.key, path: item.imagePath, ownerId: userId }
-      : null);
-    setSuggestion(null);
-    setScanMessage(null);
-    setSavedNotice(null);
-    setName(restored.name);
-    setCategory(restored.category);
-    setPrice(restored.priceText); // Always blank until today's price is verified.
-    Keyboard.dismiss();
-    screenRef.current?.scrollToEnd({ animated: true });
+    setPreviousImage(null);
+    setName('');
+    setPrice('');
+    setCategory('Groceries');
+    setScanFailed(false);
+    setNeedsPriceReview(false);
+    setMultipleProducts(false);
+    setSaveError(null);
+    setNotice(null);
+    setScanning(false);
+    edited.current = { name: false, category: false, price: false };
+  }, [userId]);
+
+  function showDialog(config: DialogConfig) {
+    setDialog(config);
   }
 
-  function chooseRememberedProduct(item: RememberedProduct) {
-    if (savingRef.current || preparing || scanning || scanActive.current || busy) return;
-    if (!name.trim() && !price.trim() && !photo) {
-      applyRememberedProduct(item);
+  function cancelDialog() {
+    const callback = dialog?.onDismiss;
+    setDialog(null);
+    callback?.();
+  }
+
+  function chooseDialogAction(action: DialogAction) {
+    setDialog(null);
+    action.onPress();
+  }
+
+  function closeWizard() {
+    if (savingRef.current || busy || preparing) return;
+    if (name.trim() || price.trim() || photo || previousImage) {
+      showDialog({
+        title: 'Discard this product?',
+        message: 'The unsaved details and photo will be cleared.',
+        actions: [
+          { label: 'Keep editing', onPress: () => {}, kind: 'secondary' },
+          { label: 'Discard', onPress: () => {
+            resetDraft();
+            setWizardOpen(false);
+            setImageExpanded(false);
+          }, kind: 'danger' },
+        ],
+      });
+    } else {
+      resetDraft();
+      setWizardOpen(false);
+    }
+  }
+
+  function startManual() {
+    if (savingRef.current || preparing || busy) return;
+    resetDraft();
+    setDraftOwnerId(userId);
+    setNotice(null);
+    setWizardOpen(true);
+  }
+
+  async function recognize(selected: PhotoDraft, version: number) {
+    // No duplicate provider calls, including after a dismissed/abandoned request.
+    if (scanningRef.current) {
+      // A canceled photo request may still be completing. Queue the newest
+      // deliberate selection rather than issuing simultaneous paid scans.
+      pendingRecognition.current = { selected, version };
+      setScanning(true);
+      setScanFailed(false);
       return;
     }
-    Alert.alert(
-      'Replace unsaved product?',
-      'This will replace the current name, category, price and selected photo. Nothing already in Cart will change.',
-      [
-        { text: 'Keep editing', style: 'cancel' },
-        { text: 'Use previous product', onPress: () => applyRememberedProduct(item) },
-      ],
-    );
+    scanningRef.current = true;
+    setScanning(true);
+    setScanFailed(false);
+    try {
+      const suggested = await analyzeProductPhoto(selected.base64);
+      if (scanVersion.current !== version) return;
+      if (!edited.current.name && suggested.productName) setName(suggested.productName);
+      if (!edited.current.price && suggested.priceText) setPrice(suggested.priceText);
+      if (!edited.current.category && !edited.current.name) setCategory(suggested.category);
+      setMultipleProducts(suggested.multipleProducts);
+      setNeedsPriceReview(!suggested.priceText);
+      AccessibilityInfo.announceForAccessibility('Product ready to review');
+    } catch {
+      if (scanVersion.current !== version) return;
+      setScanFailed(true);
+      AccessibilityInfo.announceForAccessibility('Could not read photo. You can enter details manually.');
+    } finally {
+      scanningRef.current = false;
+      if (scanVersion.current === version) setScanning(false);
+      const queued = pendingRecognition.current;
+      pendingRecognition.current = null;
+      if (queued && scanVersion.current === queued.version) {
+        void recognize(queued.selected, queued.version);
+      }
+    }
   }
 
-  function confirmHistoricalPrice(item: RememberedProduct) {
-    if (savingRef.current || preparing || scanning) return;
-    Alert.alert(
-      'Confirm the current shelf price',
-      'Last paid ' + formatPhp(item.lastPaidMinor) + ' on ' +
-        new Date(item.lastBoughtAt).toLocaleDateString('en-PH') +
-        '. Only reuse this price if you have checked that today\'s shelf price is the same.',
-      [
-        { text: 'Cancel', style: 'cancel' },
-        {
-          text: 'Price matches today',
-          onPress: () => {
-            userEdited.current.price = true;
-            setPrice((item.lastPaidMinor / 100).toFixed(2));
-          },
-        },
-      ],
-    );
-  }
-
-
-  async function pickImage(source: 'camera' | 'gallery') {
-    if (preparing || saving || busy || scanning || scanActive.current) return;
+  async function choosePhoto(source: 'camera' | 'gallery') {
+    if (preparationRef.current || savingRef.current || busy || scanning) return;
+    preparationRef.current = true;
+    setPreparing(true);
     try {
       if (source === 'camera') {
         const permission = await ImagePicker.requestCameraPermissionsAsync();
         if (!permission.granted) {
-          Alert.alert('Camera access needed', 'Enable camera permission in device settings, or choose an image from the gallery.');
+          showDialog({
+            title: 'Camera access needed',
+            message: 'Allow camera access in device settings, or choose a photo from your gallery.',
+            actions: [{ label: 'OK', onPress: () => {}, kind: 'primary' }],
+          });
           return;
         }
       }
-
       const options: ImagePicker.ImagePickerOptions = {
-        mediaTypes: ['images'], allowsEditing: false, quality: 0.85, exif: false,
-        selectionLimit: 1,
+        mediaTypes: ['images'], allowsEditing: false, quality: 0.85,
+        exif: false, selectionLimit: 1,
       };
       const result = source === 'camera'
         ? await ImagePicker.launchCameraAsync(options)
         : await ImagePicker.launchImageLibraryAsync(options);
       if (result.canceled || !result.assets.length) return;
 
-      setSavedNotice(null);
-      setPreparing(true);
-      const asset = result.assets[0];
-      // Keep a useful-resolution JPEG, omit EXIF/location and bound upload size.
-      const context = ImageManipulator.manipulate(asset.uri, { maxWidth: 1280 });
-      const rendered = await context.renderAsync();
-      const saved = await rendered.saveAsync({
-        format: SaveFormat.JPEG, compress: 0.67, base64: true,
-      });
-      context.release();
-      rendered.release();
-
-      if (!saved.base64) throw new Error('Could not prepare the selected photo');
-      if (saved.base64.length * 0.75 > 5 * 1024 * 1024) {
-        throw new Error('Photo is too large. Please select a smaller image.');
+      const context = ImageManipulator.manipulate(result.assets[0].uri, { maxWidth: 1280 });
+      try {
+        const rendered = await context.renderAsync();
+        try {
+          const saved = await rendered.saveAsync({
+            format: SaveFormat.JPEG, compress: 0.67, base64: true,
+          });
+          if (!saved.base64 || saved.base64.length * 0.75 > 5 * 1024 * 1024) {
+            throw new Error('This photo is too large. Try a smaller image.');
+          }
+          const selected = { uri: saved.uri, base64: saved.base64 };
+          const version = ++scanVersion.current;
+          setDraftOwnerId(userId);
+          // Only replace an existing draft after the picker actually returned a photo.
+          setName('');
+          setPrice('');
+          setCategory('Groceries');
+          setPreviousImage(null);
+          setPhoto(selected);
+          setScanFailed(false);
+          setNeedsPriceReview(false);
+          setMultipleProducts(false);
+          setSaveError(null);
+          setNotice(null);
+          setImageExpanded(false);
+          edited.current = { name: false, category: false, price: false };
+          setWizardOpen(true);
+          void recognize(selected, version);
+        } finally {
+          rendered.release();
+        }
+      } finally {
+        context.release();
       }
-      const selected = { uri: saved.uri, base64: saved.base64 };
-      const version = ++scanVersion.current;
-      userEdited.current = { name: false, price: false, category: false };
-      setName('');
-      setPrice('');
-      setCategory('Groceries');
-      setSuggestion(null);
-      setPhoto(selected);
-      setReusedImage(null); // Fresh photo replaces the previous thumbnail.
-      // Recognition starts automatically; it never saves the item or purchases anything.
-      void analyzePhoto(selected, version);
-    } catch (problem) {
-      Alert.alert('Photo unavailable', problem instanceof Error ? problem.message : 'You can still add the product manually.');
+    } catch {
+      showDialog({
+        title: 'Photo unavailable',
+        message: 'Choose another photo or enter the product details manually.',
+        actions: [{ label: 'OK', onPress: () => {}, kind: 'primary' }],
+      });
     } finally {
+      preparationRef.current = false;
       setPreparing(false);
     }
   }
 
-  function clearSavedDraft(message: string) {
-    ++scanVersion.current; // Ignore an in-flight AI result from the previous product.
-    setName('');
-    setPrice('');
+  function beginPhotoReplacement() {
+    if (savingRef.current || scanning || preparing) return;
+    showDialog({
+      title: 'Change product photo',
+      message: 'Choosing another photo will replace the current photo and its suggested details.',
+      actions: [
+        { label: 'Cancel', onPress: () => {}, kind: 'secondary' },
+        { label: 'Camera', onPress: () => { void choosePhoto('camera'); } },
+        { label: 'Gallery', onPress: () => { void choosePhoto('gallery'); }, kind: 'primary' },
+      ],
+    });
+  }
+
+  function removePhoto() {
+    if (savingRef.current) return;
+    ++scanVersion.current;
+    pendingRecognition.current = null;
     setPhoto(null);
-    setReusedImage(null);
-    setSuggestion(null);
-    setScanMessage(null);
-    userEdited.current = { name: false, price: false, category: false };
-    setCategory('Groceries');
-    setSavedNotice(message);
+    setPreviousImage(null);
+    setScanning(false);
+    setScanFailed(false);
+    setMultipleProducts(false);
+    setImageExpanded(false);
+    setNeedsPriceReview(false);
+  }
+
+  function onNameChanged(value: string) {
+    edited.current.name = true;
+    setName(value);
+    setSaveError(null);
+    if (previousImage && normalizeItemName(value) !== previousImage.key) setPreviousImage(null);
+    if (!edited.current.category) {
+      const previous = findExactRecentProduct(rememberedProducts, value);
+      setCategory(previous?.category ?? suggestCategory(value) ?? 'Groceries');
+    }
+  }
+
+  function applyRecent(product: RememberedProduct) {
+    if (savingRef.current || preparing || busy) return;
+    ++scanVersion.current;
+    pendingRecognition.current = null;
+    const draft = rememberedProductDraft(product);
+    setDraftOwnerId(userId);
+    edited.current = { name: true, price: false, category: true };
+    setPhoto(null);
+    setPreviousImage(product.imagePath && userId
+      ? { key: product.key, path: product.imagePath, ownerId: userId } : null);
+    setName(draft.name);
+    setCategory(draft.category);
+    setPrice(draft.priceText);
+    setScanFailed(false);
+    setNeedsPriceReview(false);
+    setMultipleProducts(false);
+    setSaveError(null);
+    setNotice(null);
+    setScanning(false);
+    setAllRecentOpen(false);
+    setWizardOpen(true);
     Keyboard.dismiss();
-    screenRef.current?.scrollTo({ y: 0, animated: true });
-    // Deliberately stay on Add to continue scanning.
+  }
+
+  function chooseRecent(product: RememberedProduct) {
+    if (savingRef.current || preparing || busy || scanning) return;
+    if (wizardOpen && (name.trim() || price.trim() || photo || previousImage)) {
+      showDialog({
+        title: 'Replace unsaved product?',
+        message: 'Your current draft will be replaced. Nothing in your cart will change.',
+        actions: [
+          { label: 'Keep editing', onPress: () => {}, kind: 'secondary' },
+          { label: 'Use previous product', onPress: () => applyRecent(product), kind: 'primary' },
+        ],
+      });
+    } else {
+      applyRecent(product);
+    }
+  }
+
+  function confirmPreviousPrice(product: RememberedProduct) {
+    if (savingRef.current || scanning) return;
+    showDialog({
+      title: 'Use last price?',
+      message: 'Last paid ' + formatPhp(product.lastPaidMinor) + ' on ' +
+        new Date(product.lastBoughtAt).toLocaleDateString('en-PH') +
+        '. Only use it if today’s shelf price is the same.',
+      actions: [
+        { label: 'Cancel', onPress: () => {}, kind: 'secondary' },
+        { label: 'Price matches today', onPress: () => {
+          edited.current.price = true;
+          setPrice((product.lastPaidMinor / 100).toFixed(2));
+        }, kind: 'primary' },
+      ],
+    });
+  }
+
+  function retryPhoto() {
+    if (!photo || savingRef.current || scanning) return;
+    showDialog({
+      title: 'Try recognition again?',
+      message: 'This uses another scan attempt. You can enter the details yourself instead.',
+      actions: [
+        { label: 'Enter manually', onPress: () => { setScanFailed(false); }, kind: 'secondary' },
+        { label: 'Try again', onPress: () => {
+          const version = ++scanVersion.current;
+          edited.current = { name: Boolean(name.trim()), price: Boolean(price.trim()), category: false };
+          void recognize(photo, version);
+        }, kind: 'primary' },
+      ],
+    });
+  }
+
+  function clearAfterSuccess(message: string) {
+    resetDraft();
+    setWizardOpen(false);
+    setNotice(message);
+    Keyboard.dismiss();
   }
 
   function releaseSaveLock() {
@@ -251,21 +387,15 @@ export default function AddProductScreen() {
   }
 
   function handleAdd() {
-    if (preparing || savingRef.current || busy || loading || Boolean(error) || scanning || scanActive.current) return;
-
+    if (savingRef.current || preparing || busy || loading || Boolean(error) || scanning) return;
     const productName = name.trim();
     const unitPriceMinor = parsePhpToMinor(price);
-    if (!productName) {
-      Alert.alert('Product name required', 'Enter a product name before adding it.');
-      return;
-    }
+    if (!productName) { setSaveError('Enter the product name.'); return; }
     if (unitPriceMinor === null || unitPriceMinor <= 0) {
-      Alert.alert('Invalid price', 'Enter the visible price in pesos. Do not guess prices from photographs.');
+      setSaveError('Enter the current shelf price to continue.');
       return;
     }
-
-    // Lock immediately, including while the user decides what to do with a duplicate.
-    // This prevents a double tap from opening two prompts or creating two entries.
+    setSaveError(null);
     savingRef.current = true;
     setSaving(true);
     const draft = { name: productName, category, unitPriceMinor, photo, reusedImagePath };
@@ -273,17 +403,14 @@ export default function AddProductScreen() {
     async function persist(existingId?: string) {
       try {
         if (existingId) {
-          // Keep the existing photo, category and price. Only the quantity changes.
-          // New image is not uploaded unnecessarily.
           await changeQuantity(existingId, 1);
-          clearSavedDraft(productName + ': quantity increased by 1');
+          clearAfterSuccess('Quantity updated');
         } else {
           await addItem(draft);
-          clearSavedDraft(productName + ' added to cart');
+          clearAfterSuccess('Added to cart');
         }
-      } catch (problem) {
-        // Keep the draft, image and user edits intact on failure.
-        Alert.alert('Could not update cart', problem instanceof Error ? problem.message : 'Please retry.');
+      } catch {
+        setSaveError('Could not save this item. Check your connection and try again.');
       } finally {
         releaseSaveLock();
       }
@@ -291,322 +418,435 @@ export default function AddProductScreen() {
 
     const duplicate = findCartDuplicate(cart, draft);
     if (duplicate?.kind === 'same-item') {
-      const item = duplicate.item;
-      Alert.alert(
-        'Already in your cart',
-        item.name + ' is already in the cart at ' + formatPhp(item.unitPriceMinor) +
-          ' each (quantity ' + item.quantity + '). Increase quantity, or keep a separate entry?' +
-          (photo ? ' Increasing quantity keeps the existing item photo.' : ''),
-        [
-          { text: 'Cancel', style: 'cancel', onPress: releaseSaveLock },
-          { text: 'Add separately', onPress: () => { void persist(); } },
-          { text: 'Increase quantity', onPress: () => { void persist(item.id); } },
+      showDialog({
+        title: 'Already in cart',
+        message: productName + ' · ' + formatPhp(duplicate.item.unitPriceMinor) +
+          ' each. Increase quantity or keep a separate entry?',
+        onDismiss: releaseSaveLock,
+        actions: [
+          { label: 'Cancel', onPress: releaseSaveLock, kind: 'secondary' },
+          { label: 'Add separately', onPress: () => { void persist(); } },
+          { label: 'Increase quantity', onPress: () => { void persist(duplicate.item.id); }, kind: 'primary' },
         ],
-        { cancelable: false },
-      );
+      });
       return;
     }
-
     if (duplicate?.kind === 'different-details') {
-      const previous = duplicate.item;
-      const difference = [
-        duplicate.priceChanged ? 'price (' + formatPhp(previous.unitPriceMinor) + ' vs ' + formatPhp(unitPriceMinor) + ')' : null,
-        duplicate.categoryChanged ? 'category (' + previous.category + ' vs ' + category + ')' : null,
-      ].filter(Boolean).join(' and ');
-      Alert.alert(
-        'Similar item, different details',
-        'Your cart already has "' + previous.name + '", but the ' + difference +
-          ' differs. Add this as a separate item to preserve its actual price and category.',
-        [
-          { text: 'Cancel', style: 'cancel', onPress: releaseSaveLock },
-          { text: 'Add separately', onPress: () => { void persist(); } },
+      showDialog({
+        title: 'Different product details',
+        message: 'Your cart contains this name with a different price or category. Keep the entries separate?',
+        onDismiss: releaseSaveLock,
+        actions: [
+          { label: 'Cancel', onPress: releaseSaveLock, kind: 'secondary' },
+          { label: 'Add separately', onPress: () => { void persist(); }, kind: 'primary' },
         ],
-        { cancelable: false },
-      );
+      });
       return;
     }
-
     void persist();
   }
 
-  return (
-    <Screen scrollRef={screenRef}>
-      <Text style={ui.kicker}>YOUR NEXT PRODUCT</Text>
-      <Text style={ui.title}>Add a product</Text>
-      <Text style={ui.subtitle}>Shop continuously: scan or enter one product, save it, then add the next. DeepSeek suggests a name, visible price and category for review.</Text>
+  function showScanInfo() {
+    showDialog({
+      title: 'About photo scanning',
+      message: 'When you choose a photo, a secure image-recognition service analyzes it to suggest details. Check the name and shelf price before saving. Your photo is stored with your item only when you add it to the cart.',
+      actions: [{ label: 'Got it', onPress: () => {}, kind: 'primary' }],
+    });
+  }
 
-      <View style={[styles.tripSummary, { backgroundColor: colors.surface, borderColor: colors.border }]}>
-        <View style={{ flex: 1, gap: 4 }}>
-          <Text style={ui.label}>CURRENT TRIP · {cart.length} {cart.length === 1 ? 'item' : 'items'}</Text>
-          <Text style={[styles.tripTotal, { color: colors.ink }]}>{formatPhp(estimatedMinor)} planned in cart</Text>
-          <Text style={ui.label}>Completed purchases (actual): {formatPhp(spentMinor)}</Text>
-          <Text style={{ color: budget.status === 'over-budget' ? colors.danger : colors.muted, fontSize: 12, fontWeight: '700' }}>
-            {budget.hasBudget
-              ? 'Remaining after checkout: ' + formatPhp(budget.projectedRemainingMinor)
-              : 'Set an overall budget to track spending limits'}
-          </Text>
-          {budget.status === 'over-budget' && (
-            <Text accessibilityRole="alert" style={{ color: colors.danger, fontSize: 12, fontWeight: '700' }}>
-              ⚠ Planned spending exceeds budget by {formatPhp(budget.overByMinor)}. You can still add products.
-            </Text>
-          )}
-          {budget.status === 'near-limit' && (
-            <Text style={{ color: colors.warning, fontSize: 12, fontWeight: '700' }}>
-              ⚠ Approaching budget limit (80% or more planned).
-            </Text>
-          )}
-          {budget.status === 'at-limit' && (
-            <Text style={{ color: colors.warning, fontSize: 12, fontWeight: '700' }}>
-              Your completed purchases and planned cart use the full budget.
-            </Text>
-          )}
-        </View>
-        <Pressable accessibilityRole="button" accessibilityLabel="View shopping cart"
-          onPress={() => router.navigate('/cart')} style={[styles.cartLink, { backgroundColor: colors.surfaceMuted }]}>
-          <Text style={{ color: colors.primaryDeep, fontWeight: '800' }}>View cart ↗</Text>
+  const imageTile = (size = 104) => (
+    <View style={[styles.photoTile, { width: size, height: size }]}>
+      {photo ? (
+        <Pressable accessibilityRole="button" accessibilityLabel="View product photo"
+          disabled={scanning} onPress={() => setImageExpanded(true)}>
+          <Image source={{ uri: photo.uri }} style={{ width: size, height: size }} resizeMode="cover" />
         </Pressable>
-      </View>
-      {savedNotice && (
-        <View accessibilityRole="alert" style={[styles.savedBanner, { backgroundColor: colors.surfaceMuted, borderColor: colors.border }]}>
-          <Text style={{ color: colors.primaryDeep, fontWeight: '800' }}>✓ {savedNotice}</Text>
-          <Text style={ui.label}>Ready for your next product. Scan or enter another item below.</Text>
+      ) : reusedImagePath ? (
+        <ProductPhoto imagePath={reusedImagePath} label={name || 'Previous product'}
+          size={size} expandable />
+      ) : (
+        <View style={styles.photoPlaceholder}><Text style={styles.placeholderText}>No photo</Text></View>
+      )}
+      {scanning && photo && (
+        <View accessibilityLabel="Reading product details" accessible
+          style={styles.photoSpinnerOverlay}>
+          <ActivityIndicator size="large" color="#FFFFFF" />
         </View>
       )}
-      {rememberedProducts.length > 0 && (
-        <Card>
-          <View style={ui.row}>
-            <SectionTitle>Buy again</SectionTitle>
-            <Text style={ui.label}>From your purchase history</Text>
-          </View>
-          <Text style={ui.subtitle}>
-            Select a previous product to skip AI scanning. Confirm today's price before adding.
-          </Text>
-          {(showAllRecent ? rememberedProducts : rememberedProducts.slice(0, 3)).map((item) => (
-            <Pressable key={item.key} accessibilityRole="button"
-              accessibilityLabel={'Reuse ' + item.name + ', last paid ' + formatPhp(item.lastPaidMinor)}
-              disabled={saving || preparing || scanning || busy}
-              onPress={() => chooseRememberedProduct(item)}
-              style={[styles.recentRow, { borderColor: colors.border, backgroundColor: colors.background }]}>
-              <ProductPhoto imagePath={item.imagePath} label={item.name} expandable={false} size={46} />
-              <View style={{ flex: 1, gap: 3 }}>
-                <Text style={{ color: colors.ink, fontWeight: '800' }} numberOfLines={2}>{item.name}</Text>
-                <Text style={ui.label}>{item.category} · Last paid {formatPhp(item.lastPaidMinor)}</Text>
-              </View>
-              <Text style={{ color: colors.primaryDeep, fontWeight: '800' }}>Reuse ↗</Text>
-            </Pressable>
-          ))}
-          {rememberedProducts.length > 3 && (
-            <Pressable accessibilityRole="button"
-              accessibilityLabel={showAllRecent ? 'Show fewer previous products' : 'Show more previous products'}
-              onPress={() => setShowAllRecent(!showAllRecent)} style={{ paddingVertical: 7 }}>
-              <Text style={{ color: colors.primary, fontWeight: '800' }}>
-                {showAllRecent ? 'Show fewer' : 'Show more previous products'}
-              </Text>
-            </Pressable>
-          )}
-          <Text style={ui.label}>Previous prices are references only. Reusing a product never adds it automatically.</Text>
-        </Card>
-      )}
-      <Card>
-        <SectionTitle>Product photo</SectionTitle>
-        <View style={styles.photoActions}>
-          <Pressable accessibilityRole="button" accessibilityLabel="Take product photo"
-            disabled={preparing || saving || scanning} onPress={() => { void pickImage('camera'); }}
-            style={styles.photoButton}>
-            <Text style={styles.photoButtonText}>📷  Camera</Text>
-          </Pressable>
-          <Pressable accessibilityRole="button" accessibilityLabel="Choose product photo from gallery"
-            disabled={preparing || saving || scanning} onPress={() => { void pickImage('gallery'); }}
-            style={styles.photoButton}>
-            <Text style={styles.photoButtonText}>▣  Gallery</Text>
-          </Pressable>
-        </View>
-        <View style={styles.photoStage}>
-          {photo ? (
-            <Image source={{ uri: photo.uri }} style={styles.preview} resizeMode="contain"
-              accessibilityLabel="Selected product photo preview" />
-          ) : reusedImagePath ? (
-            <View style={styles.reusedPhoto}>
-              <ProductPhoto imagePath={reusedImagePath} label={name} expandable={false} size={190} />
-              <Text style={ui.label}>Previous photo · reused securely after saving</Text>
-            </View>
-          ) : (
-            <View style={styles.emptyPhoto}>
-              <ProductPhoto size={106} expandable={false} />
-              <Text style={styles.previewHeading}>No photo selected</Text>
-              <Text style={ui.subtitle}>Manual items use the Smart Shop illustration in your cart and History.</Text>
-            </View>
-          )}
-        </View>
-        <Text style={ui.label}>When DeepSeek recognition is enabled, selecting a photo automatically sends a compressed copy to DeepSeek's API. You can always add without a photo.</Text>
-        {(photo || reusedImagePath) && <Pressable accessibilityRole="button" accessibilityLabel="Remove selected photo"
-          disabled={scanning} onPress={() => {
-            ++scanVersion.current;
-            setSavedNotice(null);
-            setPhoto(null);
-            setReusedImage(null);
-            setSuggestion(null);
-            setScanning(false);
-            setScanMessage(null);
-          }} style={{ alignSelf: 'center', padding: 8 }}>
-          <Text style={{ color: colors.danger, fontWeight: '700' }}>Remove photo</Text>
-        </Pressable>}
-        {preparing && <Text style={ui.subtitle}>Preparing photo…</Text>}
-        {photo && <View style={[styles.scanFeedback, { backgroundColor: colors.surfaceMuted }]}>
-          <Text style={{ color: colors.primaryDeep, fontWeight: '800' }}>
-            {scanning ? '✦ DeepSeek is reading your photo…' : (suggestion ? '✦ AI suggestions ready' : '✦ AI-assisted review')}
-          </Text>
-          {scanMessage && <Text style={ui.subtitle}>{scanMessage}</Text>}
-          {suggestion && <>
-            <Text style={{ color: colors.primaryDeep, fontWeight: '700' }}>
-              Name: {suggestion.productName ? 'detected' : 'not detected'} · Price: {suggestion.priceText ? 'detected' : 'not found'} · Category: suggested
-            </Text>
-            <Text style={ui.label}>Confidence: {suggestion.confidence} · Category: {suggestion.category}
-              {suggestion.unlimitedScans ? ' · Unlimited AI scans (development)' :
-                suggestion.remainingToday !== null ? ' · ' + suggestion.remainingToday + ' AI scans left today' : ''}
-            </Text>
-          </>}
-          {!scanning && <Pressable accessibilityRole="button" accessibilityLabel="Re-analyze product photo"
-            disabled={preparing || saving} onPress={() => {
-              void analyzePhoto(photo, scanVersion.current);
-            }} style={styles.retry}>
-            <Text style={{ color: colors.primaryDeep, fontWeight: '800' }}>↻ Recognize again (uses 1 AI attempt)</Text>
-          </Pressable>}
-        </View>}
-        <Text style={ui.label}>DeepSeek recognition requires a configured API key and may incur usage charges. It sends the selected photo to DeepSeek. You always approve product details. Photos are only saved to private Supabase Storage when added to cart.</Text>
-      </Card>
+    </View>
+  );
 
-      <Card>
-        <SectionTitle>Review item details</SectionTitle>
-        <Text style={ui.label}>AI results are suggestions, not confirmed prices or categories. Edit anything before saving.</Text>
-        {error && <Text style={{ color: colors.danger }}>{error}</Text>}
-        <Text style={styles.fieldLabel}>Product name</Text>
-        <TextInput accessibilityLabel="Product name" style={ui.input}
-          placeholder="e.g. Fresh milk 1L" placeholderTextColor={colors.placeholder}
-          value={name} onChangeText={onNameChanged} maxLength={100} editable={!saving} />
-        {name.trim().length >= 2 && !exactHistoryMatch && historySuggestions.length > 0 && (
-          <View style={[styles.historyHints, { borderColor: colors.border, backgroundColor: colors.surfaceMuted }]}>
-            <Text style={ui.label}>Previously purchased — select an exact product</Text>
-            {historySuggestions.map((item) => (
-              <Pressable key={item.key} accessibilityRole="button"
-                accessibilityLabel={'Choose previous product ' + item.name}
-                disabled={saving || preparing || scanning}
-                onPress={() => chooseRememberedProduct(item)} style={{ paddingVertical: 7 }}>
-                <Text style={{ color: colors.primaryDeep, fontWeight: '700' }}>
-                  {item.name} · Last paid {formatPhp(item.lastPaidMinor)}
-                </Text>
-              </Pressable>
-            ))}
+  return (
+    <SafeAreaView style={{ flex: 1, backgroundColor: colors.background }} edges={['top']}>
+      <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={styles.hub}>
+        <View style={styles.hubHeader}>
+          <View style={{ flex: 1 }}>
+            <Text style={ui.kicker}>YOUR SHOPPING TRIP</Text>
+            <Text style={[ui.title, { fontSize: 29 }]}>Add product</Text>
           </View>
-        )}
-        <Text style={styles.fieldLabel}>Unit price (₱)</Text>
-        <TextInput accessibilityLabel="Unit price in Philippine pesos" style={ui.input}
-          keyboardType="decimal-pad" placeholder="e.g. 110.50"
-          placeholderTextColor={colors.placeholder} value={price} editable={!saving} onChangeText={(value) => {
-            userEdited.current.price = true;
-            setSavedNotice(null);
-            setPrice(value);
-          }} />
-        {draftBudget.previewRemainingMinor !== null && draftMinor !== null && draftMinor > 0 && (
-          <View style={[styles.budgetPreview, { backgroundColor: colors.surfaceMuted, borderColor: colors.border }]}>
-            <Text style={{ color: colors.primaryDeep, fontWeight: '800' }}>IF YOU ADD THIS ITEM · PREVIEW</Text>
-            <Text style={ui.label}>
-              This item: {formatPhp(draftMinor)} · Cart would become {formatPhp(estimatedMinor + draftMinor)}
-            </Text>
-            {draftBudget.hasBudget ? (
-              <Text style={{ color: draftBudget.previewStatus === 'over-budget' ? colors.danger : colors.ink, fontWeight: '800' }}>
-                Remaining after checkout: {formatPhp(draftBudget.previewRemainingMinor)}
-              </Text>
-            ) : (
-              <Text style={ui.label}>No overall budget set. Current cart and this item are estimates, not actual spending.</Text>
-            )}
-            {draftBudget.previewStatus === 'over-budget' && (
-              <Text accessibilityRole="alert" style={{ color: colors.danger, fontWeight: '700', fontSize: 12 }}>
-                ⚠ Adding this product would exceed your budget by {formatPhp(draftBudget.previewOverByMinor ?? 0)}. Saving is still allowed.
-              </Text>
-            )}
-            {draftBudget.previewStatus === 'near-limit' && (
-              <Text style={{ color: colors.warning, fontWeight: '700', fontSize: 12 }}>
-                ⚠ This item would bring projected spending to at least 80% of your budget.
-              </Text>
-            )}
-            {draftBudget.previewStatus === 'at-limit' && (
-              <Text style={{ color: colors.warning, fontWeight: '700', fontSize: 12 }}>
-                This item would use your remaining budget exactly.
-              </Text>
-            )}
-          </View>
-        )}
-        {exactHistoryMatch && (
-          <View style={[styles.historyReference, { borderColor: colors.border, backgroundColor: colors.surfaceMuted }]}>
-            <Text style={{ color: colors.ink, fontWeight: '700' }}>
-              Last paid: {formatPhp(exactHistoryMatch.lastPaidMinor)}
-            </Text>
-            <Text style={ui.label}>
-              Previous purchase on {new Date(exactHistoryMatch.lastBoughtAt).toLocaleDateString('en-PH')}.
-              This is not today's verified shelf price.
-            </Text>
-            <Pressable accessibilityRole="button" accessibilityLabel="Use previously paid price after checking shelf"
-              disabled={saving || preparing || scanning}
-              onPress={() => confirmHistoricalPrice(exactHistoryMatch)}
-              style={{ paddingVertical: 7, alignSelf: 'flex-start' }}>
-              <Text style={{ color: colors.primaryDeep, fontWeight: '800' }}>Use last price (confirm first) ↗</Text>
-            </Pressable>
-          </View>
-        )}
-        <Text style={styles.fieldLabel}>Category</Text>
-        <View style={styles.chips}>
-          {categories.map((candidate) => (
-            <Pressable key={candidate} accessibilityRole="button"
-              accessibilityState={{ selected: candidate === category }}
-              disabled={saving}
-              onPress={() => {
-                userEdited.current.category = true;
-                setSavedNotice(null);
-                setCategory(candidate);
-              }}
-              style={[styles.chip, candidate === category && styles.selectedChip]}>
-              <Text style={[styles.chipText, candidate === category && styles.selectedText]}>{candidate}</Text>
-            </Pressable>
-          ))}
+          <Pressable accessibilityRole="button" accessibilityLabel={'View cart, ' + cart.length + ' items'}
+            onPress={() => router.navigate('/cart')}
+            style={[styles.cartShortcut, { backgroundColor: colors.surfaceMuted, borderColor: colors.border }]}>
+            <Text style={styles.cartShortcutText}>Cart · {cart.length}</Text>
+          </Pressable>
         </View>
-        <Text style={ui.label}>Quantity defaults to 1. You can change it in your cart.</Text>
-        <PrimaryButton label={saving || busy ? 'Saving…' : 'Add & scan next'}
-          disabled={saving || busy || preparing || loading || scanning || Boolean(error)}
-          onPress={() => { void handleAdd(); }} />
-        <Text style={ui.label}>Saves and stays on Add. If the item is already in Cart, choose Increase quantity or Add separately. Different prices stay separate.</Text>
-      </Card>
-    </Screen>
+
+        <View style={[styles.summary, { backgroundColor: colors.surface, borderColor: colors.border }]}>
+          <View style={styles.summaryCell}>
+            <Text style={ui.label}>In your cart</Text>
+            <Text style={styles.summaryValue} numberOfLines={1} adjustsFontSizeToFit>{formatPhp(estimatedMinor)}</Text>
+          </View>
+          <View style={[styles.summaryDivider, { backgroundColor: colors.border }]} />
+          <View style={styles.summaryCell}>
+            <Text style={ui.label}>After checkout</Text>
+            <Text style={[styles.summaryValue, budget.status === 'over-budget' && { color: colors.danger }]}
+              numberOfLines={1} adjustsFontSizeToFit>
+              {budget.hasBudget ? formatPhp(budget.projectedRemainingMinor) : 'Set a budget'}
+            </Text>
+          </View>
+        </View>
+        {(budget.status === 'over-budget' || budget.status === 'near-limit' || budget.status === 'at-limit') && (
+          <Text style={[styles.footnote, { color: budget.status === 'over-budget' ? colors.danger : colors.warning }]}>
+            {budget.status === 'over-budget' ? 'Over budget by ' + formatPhp(budget.overByMinor) :
+              budget.status === 'at-limit' ? 'Your budget is fully planned.' : 'You’re approaching your limit.'}
+          </Text>
+        )}
+        {notice && (
+          <View accessibilityRole="alert" style={[styles.notice, { backgroundColor: colors.surfaceMuted }]}>
+            <Text style={{ color: colors.primaryDeep, fontWeight: '800' }}>{notice}</Text>
+          </View>
+        )}
+        {error && <Text style={[styles.footnote, { color: colors.danger }]}>{error}</Text>}
+
+        <Text style={styles.groupLabel}>Choose how to add</Text>
+        <View style={styles.choiceRow}>
+          <Pressable accessibilityRole="button" accessibilityLabel="Take a product photo"
+            disabled={preparing || busy || loading}
+            onPress={() => { void choosePhoto('camera'); }}
+            style={[styles.choiceCard, { backgroundColor: colors.primary, opacity: preparing ? 0.55 : 1 }]}>
+            <Text style={[styles.choiceTitle, { color: colors.onPrimary }]}>Camera</Text>
+            <Text style={[styles.choiceHint, { color: colors.onPrimary }]}>Take a photo</Text>
+          </Pressable>
+          <Pressable accessibilityRole="button" accessibilityLabel="Select a product from gallery"
+            disabled={preparing || busy || loading}
+            onPress={() => { void choosePhoto('gallery'); }}
+            style={[styles.choiceCard, { backgroundColor: colors.surface, borderColor: colors.border, borderWidth: 1 }]}>
+            <Text style={styles.choiceTitle}>Gallery</Text>
+            <Text style={styles.choiceHint}>Choose a photo</Text>
+          </Pressable>
+        </View>
+        <Pressable accessibilityRole="button" accessibilityLabel="Enter product details manually"
+          disabled={preparing || busy || loading} onPress={startManual}
+          style={[styles.manualAction, { backgroundColor: colors.surface, borderColor: colors.border }]}>
+          <Text style={{ color: colors.primaryDeep, fontSize: 15, fontWeight: '800' }}>Enter manually</Text>
+          <Text style={{ color: colors.muted }}>Continue</Text>
+        </Pressable>
+        {preparing && <ActivityIndicator color={colors.primary} accessibilityLabel="Preparing photo" />}
+
+        {rememberedProducts.length > 0 && (
+          <View style={{ gap: 11 }}>
+            <View style={styles.recentHeader}>
+              <Text style={styles.groupLabel}>Buy again</Text>
+              {rememberedProducts.length > 3 && (
+                <Pressable accessibilityRole="button" accessibilityLabel="Show all previous products"
+                  onPress={() => setAllRecentOpen(true)} style={styles.smallLink}>
+                  <Text style={{ color: colors.primaryDeep, fontWeight: '800' }}>See all</Text>
+                </Pressable>
+              )}
+            </View>
+            <ScrollView horizontal showsHorizontalScrollIndicator={false}
+              contentContainerStyle={styles.recentHorizontal}>
+              {rememberedProducts.slice(0, 3).map((item) => (
+                <Pressable key={item.key} accessibilityRole="button"
+                  accessibilityLabel={'Buy again ' + item.name}
+                  disabled={preparing || busy} onPress={() => chooseRecent(item)}
+                  style={[styles.recentTile, { backgroundColor: colors.surface, borderColor: colors.border }]}>
+                  <ProductPhoto imagePath={item.imagePath} label={item.name} expandable={false} size={50} />
+                  <Text numberOfLines={2} style={styles.recentName}>{item.name}</Text>
+                </Pressable>
+              ))}
+            </ScrollView>
+          </View>
+        )}
+        <Pressable accessibilityRole="button" accessibilityLabel="About photo scanning"
+          style={styles.scanInfo} onPress={showScanInfo}>
+          <Text style={[styles.footnote, { color: colors.muted }]}>About photo scanning</Text>
+        </Pressable>
+      </ScrollView>
+
+      <Modal visible={wizardOpen && draftOwnerId === userId} animationType="slide" transparent statusBarTranslucent
+        onRequestClose={closeWizard}>
+        <KeyboardAvoidingView style={styles.modalBackdrop}
+          behavior={Platform.OS === 'ios' ? 'padding' : 'height'}>
+          <SafeAreaView edges={['bottom']} style={[styles.sheet, { backgroundColor: colors.background }]}>
+            <View style={[styles.wizardHeader, { borderBottomColor: colors.border }]}>
+              <View style={{ flex: 1 }}>
+                <Text style={ui.kicker}>ADD TO YOUR CART</Text>
+                <Text style={[styles.wizardTitle, { color: colors.ink }]}>Review product</Text>
+              </View>
+              <Pressable accessibilityRole="button" accessibilityLabel="Close product review"
+                disabled={saving} onPress={closeWizard}
+                style={[styles.closeButton, { backgroundColor: colors.surfaceMuted }]}>
+                <Text style={{ fontWeight: '800', color: colors.primaryDeep }}>Close</Text>
+              </Pressable>
+            </View>
+            <ScrollView keyboardShouldPersistTaps="handled"
+              contentContainerStyle={styles.formContent}>
+              <View style={[styles.photoRow, { backgroundColor: colors.surface, borderColor: colors.border }]}>
+                {imageTile()}
+                <View style={{ flex: 1, gap: 7 }}>
+                  <Text style={[styles.photoHeading, { color: colors.ink }]}>
+                    {photo || reusedImagePath ? 'Product photo' : 'Add a photo (optional)'}
+                  </Text>
+                  <View style={styles.photoButtons}>
+                    <Pressable accessibilityRole="button" accessibilityLabel="Change product photo"
+                      disabled={saving || scanning || preparing} style={styles.inlineAction}
+                      onPress={beginPhotoReplacement}>
+                      <Text style={styles.inlineLink}>{photo || reusedImagePath ? 'Change' : 'Add photo'}</Text>
+                    </Pressable>
+                    {(photo || reusedImagePath) && (
+                      <Pressable accessibilityRole="button" accessibilityLabel="Remove product photo"
+                        disabled={saving} style={styles.inlineAction} onPress={removePhoto}>
+                        <Text style={{ color: colors.danger, fontWeight: '800' }}>Remove</Text>
+                      </Pressable>
+                    )}
+                  </View>
+                  {scanning && (
+                    <Pressable accessibilityRole="button" accessibilityLabel="Enter product details manually"
+                      onPress={() => { ++scanVersion.current; setScanning(false); }}
+                      style={styles.inlineAction}>
+                      <Text style={styles.inlineLink}>Enter details myself</Text>
+                    </Pressable>
+                  )}
+                  {scanFailed && (
+                    <View style={{ gap: 5 }}>
+                      <Text style={[styles.footnote, { color: colors.warning }]}>Couldn’t read this photo.</Text>
+                      <Pressable accessibilityRole="button" accessibilityLabel="Try photo recognition again"
+                        style={styles.inlineAction} onPress={retryPhoto}>
+                        <Text style={styles.inlineLink}>Try again</Text>
+                      </Pressable>
+                    </View>
+                  )}
+                </View>
+              </View>
+
+              {multipleProducts && <Text style={[styles.footnote, { color: colors.warning }]}>
+                Check that these details describe one item only.
+              </Text>}
+              <View style={styles.fieldBlock}>
+                <Text style={styles.fieldLabel}>Product name</Text>
+                <TextInput accessibilityLabel="Product name" value={name}
+                  onChangeText={onNameChanged} placeholder="e.g. Fresh milk 1L"
+                  placeholderTextColor={colors.placeholder} style={styles.fieldInput}
+                  editable={!saving} maxLength={100} returnKeyType="next" />
+              </View>
+              {historySuggestions.length > 0 && name.trim().length >= 2 && !exactHistoryMatch && (
+                <View style={[styles.suggestions, { backgroundColor: colors.surface, borderColor: colors.border }]}>
+                  <Text style={styles.footnote}>Previously bought</Text>
+                  {historySuggestions.map((item) => (
+                    <Pressable key={item.key} accessibilityRole="button"
+                      accessibilityLabel={'Use previous product ' + item.name}
+                      style={styles.suggestionRow} onPress={() => chooseRecent(item)}>
+                      <Text numberOfLines={1} style={{ color: colors.primaryDeep, fontWeight: '700' }}>
+                        {item.name}
+                      </Text>
+                    </Pressable>
+                  ))}
+                </View>
+              )}
+              <View style={styles.fieldBlock}>
+                <Text style={styles.fieldLabel}>Current price (₱)</Text>
+                <TextInput accessibilityLabel="Current shelf price in Philippine pesos"
+                  value={price} onChangeText={(value) => {
+                    edited.current.price = true;
+                    setPrice(value);
+                    setSaveError(null);
+                  }}
+                  placeholder="0.00" placeholderTextColor={colors.placeholder}
+                  keyboardType="decimal-pad" editable={!saving} style={styles.fieldInput} />
+                {exactHistoryMatch && (
+                  <Pressable accessibilityRole="button" accessibilityLabel="Use last paid price after checking shelf"
+                    style={styles.previousPrice} onPress={() => confirmPreviousPrice(exactHistoryMatch)}>
+                    <Text style={styles.footnote}>Last paid {formatPhp(exactHistoryMatch.lastPaidMinor)}</Text>
+                    <Text style={[styles.inlineLink, { fontSize: 12 }]}>Use if unchanged</Text>
+                  </Pressable>
+                )}
+                {needsPriceReview && !price.trim() && (
+                  <Text style={[styles.footnote, { color: colors.warning }]}>Enter the price shown on the shelf.</Text>
+                )}
+              </View>
+              <View style={styles.fieldBlock}>
+                <Text style={styles.fieldLabel}>Category</Text>
+                <View style={styles.categoryRow}>
+                  {SHOP_CATEGORIES.map((item) => (
+                    <Pressable key={item} accessibilityRole="button"
+                      accessibilityState={{ selected: item === category }}
+                      accessibilityLabel={'Category ' + item}
+                      disabled={saving}
+                      onPress={() => {
+                        edited.current.category = true;
+                        setCategory(item);
+                      }}
+                      style={[styles.categoryChip, {
+                        backgroundColor: item === category ? colors.primary : colors.surface,
+                        borderColor: item === category ? colors.primary : colors.border,
+                      }]}>
+                      <Text style={{
+                        color: item === category ? colors.onPrimary : colors.muted,
+                        fontWeight: '800', fontSize: 12,
+                      }}>{item}</Text>
+                    </Pressable>
+                  ))}
+                </View>
+              </View>
+
+              {draftMinor !== null && draftMinor > 0 && (
+                <View style={[styles.budgetStrip, { backgroundColor: colors.surfaceMuted }]}>
+                  <Text style={styles.footnote}>Cart after adding: {formatPhp(estimatedMinor + draftMinor)}</Text>
+                  {preview.hasBudget && (
+                    <Text style={[styles.budgetText, {
+                      color: preview.previewStatus === 'over-budget' ? colors.danger : colors.primaryDeep,
+                    }]}>
+                      Remaining: {formatPhp(preview.previewRemainingMinor ?? 0)}
+                    </Text>
+                  )}
+                  {preview.previewStatus === 'over-budget' && (
+                    <Text style={[styles.footnote, { color: colors.danger }]}>
+                      Over budget by {formatPhp(preview.previewOverByMinor ?? 0)}. You can still add.
+                    </Text>
+                  )}
+                  {preview.previewStatus === 'near-limit' && (
+                    <Text style={[styles.footnote, { color: colors.warning }]}>Approaching your budget limit.</Text>
+                  )}
+                </View>
+              )}
+              {saveError && (
+                <Text accessibilityRole="alert" style={[styles.footnote, { color: colors.danger }]}>
+                  {saveError}
+                </Text>
+              )}
+            </ScrollView>
+            <View style={[styles.wizardFooter, { backgroundColor: colors.background, borderTopColor: colors.border }]}>
+              <PrimaryButton label={saving ? 'Adding product…' : 'Add & scan next'}
+                disabled={saving || busy || loading || preparing || scanning || Boolean(error)}
+                onPress={handleAdd} />
+            </View>
+          </SafeAreaView>
+        </KeyboardAvoidingView>
+      </Modal>
+
+      <Modal visible={allRecentOpen && draftOwnerId === userId} animationType="slide" transparent
+        onRequestClose={() => setAllRecentOpen(false)}>
+        <View style={styles.modalBackdrop}>
+          <SafeAreaView edges={['bottom']} style={[styles.recentSheet, { backgroundColor: colors.background }]}>
+            <View style={styles.wizardHeader}>
+              <Text style={[styles.wizardTitle, { color: colors.ink }]}>Buy again</Text>
+              <Pressable accessibilityRole="button" accessibilityLabel="Close previous products"
+                onPress={() => setAllRecentOpen(false)} style={styles.closeButton}>
+                <Text style={styles.inlineLink}>Close</Text>
+              </Pressable>
+            </View>
+            <ScrollView contentContainerStyle={{ padding: 17, gap: 9 }}>
+              {rememberedProducts.map((item) => (
+                <Pressable key={item.key} accessibilityRole="button"
+                  accessibilityLabel={'Choose ' + item.name}
+                  style={[styles.previousRow, { backgroundColor: colors.surface, borderColor: colors.border }]}
+                  onPress={() => chooseRecent(item)}>
+                  <ProductPhoto imagePath={item.imagePath} label={item.name} size={54} expandable={false} />
+                  <View style={{ flex: 1 }}>
+                    <Text style={styles.recentName}>{item.name}</Text>
+                    <Text style={styles.footnote}>Last paid {formatPhp(item.lastPaidMinor)}</Text>
+                  </View>
+                  <Text style={styles.inlineLink}>Use</Text>
+                </Pressable>
+              ))}
+            </ScrollView>
+          </SafeAreaView>
+        </View>
+      </Modal>
+
+      <Modal visible={imageExpanded && draftOwnerId === userId && Boolean(photo)} transparent animationType="fade"
+        onRequestClose={() => setImageExpanded(false)}>
+        <View style={styles.fullImageBackdrop}>
+          <Pressable accessibilityRole="button" accessibilityLabel="Close photo preview"
+            onPress={() => setImageExpanded(false)} style={styles.fullImageClose}>
+            <Text style={{ color: '#FFFFFF', fontWeight: '800' }}>Close</Text>
+          </Pressable>
+          {photo && <Image source={{ uri: photo.uri }} style={styles.fullImage} resizeMode="contain" />}
+        </View>
+      </Modal>
+      <AppDialog value={dialog} onAction={chooseDialogAction} onDismiss={cancelDialog} />
+    </SafeAreaView>
   );
 }
 
 const makeStyles = (colors: Palette) => StyleSheet.create({
-  reusedPhoto: { alignItems: 'center', justifyContent: 'center', padding: 12, gap: 10 },
-  budgetPreview: { borderRadius: 14, borderWidth: 1, padding: 12, gap: 6 },
-  recentRow: { flexDirection: 'row', alignItems: 'center', gap: 10, borderWidth: 1, borderRadius: 14, padding: 9 },
-  historyHints: { borderWidth: 1, borderRadius: 14, paddingHorizontal: 12, paddingVertical: 7, gap: 2 },
-  historyReference: { borderWidth: 1, borderRadius: 14, padding: 12, gap: 5 },
-  tripSummary: { borderRadius: 19, borderWidth: 1, padding: 15, flexDirection: 'row', alignItems: 'center', gap: 12 },
-  tripTotal: { fontWeight: '900', fontSize: 18 },
-  cartLink: { paddingHorizontal: 12, paddingVertical: 11, borderRadius: 12 },
-  savedBanner: { borderRadius: 16, borderWidth: 1, padding: 13, gap: 4 },
-  photoStage: { minHeight: 220, borderRadius: 19, overflow: 'hidden', backgroundColor: colors.background,
+  hub: { padding: 17, paddingTop: 15, paddingBottom: 26, gap: 15 },
+  hubHeader: { flexDirection: 'row', alignItems: 'center', gap: 12 },
+  cartShortcut: { paddingHorizontal: 14, borderRadius: 14, borderWidth: 1, minHeight: 46,
     justifyContent: 'center', alignItems: 'center' },
-  preview: { width: '100%', height: 240 },
-  emptyPhoto: { alignItems: 'center', gap: 11, padding: 17 },
-  previewHeading: { color: colors.ink, fontWeight: '800', fontSize: 15 },
-  scanFeedback: { borderRadius: 16, padding: 13, gap: 8 },
-  retry: { paddingVertical: 7, alignSelf: 'flex-start' },
-  photoActions: { flexDirection: 'row', gap: 10 },
-  photoButton: { flex: 1, borderColor: colors.border, borderWidth: 1,
-    borderRadius: 14, minHeight: 48, backgroundColor: colors.surfaceMuted,
+  cartShortcutText: { color: colors.primaryDeep, fontWeight: '800' },
+  summary: { flexDirection: 'row', borderRadius: 19, borderWidth: 1, padding: 13, alignItems: 'center' },
+  summaryCell: { flex: 1, gap: 4 },
+  summaryDivider: { width: 1, height: 40, marginHorizontal: 12 },
+  summaryValue: { fontSize: 19, fontWeight: '900', color: colors.ink, letterSpacing: -0.6 },
+  notice: { padding: 10, borderRadius: 13 },
+  footnote: { fontSize: 12, color: colors.muted, lineHeight: 17 },
+  groupLabel: { fontSize: 17, fontWeight: '900', color: colors.ink },
+  choiceRow: { flexDirection: 'row', gap: 10 },
+  choiceCard: { flex: 1, minHeight: 106, borderRadius: 20, padding: 17, justifyContent: 'center', gap: 6 },
+  choiceTitle: { fontSize: 19, fontWeight: '900', color: colors.ink },
+  choiceHint: { fontSize: 12, fontWeight: '600', color: colors.muted },
+  manualAction: { borderRadius: 15, borderWidth: 1, minHeight: 54, paddingHorizontal: 15,
+    flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
+  recentHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+  smallLink: { padding: 10, minHeight: 44, justifyContent: 'center' },
+  recentHorizontal: { gap: 9, paddingRight: 10 },
+  recentTile: { width: 125, minHeight: 105, borderWidth: 1, borderRadius: 16, padding: 10,
+    gap: 7, alignItems: 'flex-start' },
+  recentName: { color: colors.ink, fontSize: 13, fontWeight: '800' },
+  scanInfo: { minHeight: 44, alignSelf: 'flex-start', justifyContent: 'center' },
+
+  modalBackdrop: { flex: 1, justifyContent: 'flex-end', backgroundColor: '#0B1C0D99' },
+  sheet: { flex: 1, marginTop: 44, borderTopLeftRadius: 25, borderTopRightRadius: 25,
+    overflow: 'hidden' },
+  wizardHeader: { paddingHorizontal: 19, paddingTop: 15, paddingBottom: 12,
+    flexDirection: 'row', alignItems: 'center', gap: 12, borderBottomWidth: 1 },
+  wizardTitle: { fontSize: 23, fontWeight: '900', letterSpacing: -0.5 },
+  closeButton: { minHeight: 44, minWidth: 56, justifyContent: 'center', alignItems: 'center',
+    borderRadius: 12, paddingHorizontal: 8 },
+  formContent: { paddingHorizontal: 16, paddingTop: 13, paddingBottom: 22, gap: 13 },
+  photoRow: { padding: 11, borderRadius: 17, borderWidth: 1,
+    flexDirection: 'row', alignItems: 'center', gap: 15 },
+  photoTile: { borderRadius: 15, overflow: 'hidden', backgroundColor: colors.surfaceMuted },
+  photoPlaceholder: { flex: 1, justifyContent: 'center', alignItems: 'center', padding: 7 },
+  placeholderText: { color: colors.muted, fontSize: 11, fontWeight: '700' },
+  photoSpinnerOverlay: { ...StyleSheet.absoluteFill, backgroundColor: '#06160C77',
     alignItems: 'center', justifyContent: 'center' },
-  photoButtonText: { color: colors.primaryDeep, fontWeight: '800', fontSize: 14 },
-  fieldLabel: { color: colors.ink, fontWeight: '700', fontSize: 13, marginBottom: -5 },
-  chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
-  chip: { borderRadius: 30, paddingVertical: 8, paddingHorizontal: 12,
-    backgroundColor: colors.background, borderWidth: 1, borderColor: colors.border },
-  selectedChip: { backgroundColor: colors.surfaceMuted, borderColor: colors.primary },
-  chipText: { fontSize: 12, color: colors.muted, fontWeight: '700' },
-  selectedText: { color: colors.primaryDeep },
+  photoHeading: { fontWeight: '900', fontSize: 15 },
+  photoButtons: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: 6 },
+  inlineAction: { minHeight: 44, justifyContent: 'center', paddingRight: 10 },
+  inlineLink: { fontWeight: '800', color: colors.primaryDeep, fontSize: 13 },
+  fieldBlock: { gap: 6 },
+  fieldLabel: { fontSize: 13, fontWeight: '800', color: colors.ink },
+  fieldInput: { backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.border,
+    borderRadius: 13, paddingHorizontal: 13, paddingVertical: 10,
+    fontSize: 16, minHeight: 48, color: colors.ink },
+  categoryRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 7 },
+  categoryChip: { borderWidth: 1, borderRadius: 24, paddingHorizontal: 12, minHeight: 42,
+    alignItems: 'center', justifyContent: 'center' },
+  previousPrice: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center',
+    minHeight: 44, paddingHorizontal: 4 },
+  suggestions: { padding: 10, gap: 4, borderRadius: 12, borderWidth: 1 },
+  suggestionRow: { minHeight: 43, justifyContent: 'center' },
+  budgetStrip: { borderRadius: 14, padding: 12, gap: 4 },
+  budgetText: { fontSize: 14, fontWeight: '900' },
+  wizardFooter: { borderTopWidth: 1, paddingHorizontal: 18, paddingVertical: 11 },
+  recentSheet: { maxHeight: '72%', borderTopLeftRadius: 24, borderTopRightRadius: 24,
+    overflow: 'hidden' },
+  previousRow: { flexDirection: 'row', padding: 9, gap: 12, minHeight: 70,
+    alignItems: 'center', borderWidth: 1, borderRadius: 15 },
+  fullImageBackdrop: { flex: 1, backgroundColor: '#06120DF0', justifyContent: 'center', padding: 18 },
+  fullImageClose: { position: 'absolute', top: 55, right: 20, padding: 14, zIndex: 2 },
+  fullImage: { width: '100%', height: '80%' },
 });

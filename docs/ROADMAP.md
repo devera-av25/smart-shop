@@ -92,19 +92,21 @@
 **Decision (October 28, 2026):** Move experience quality **ahead of release readiness**. The existing shopping workflows are functionally accepted, but the mobile UI has excessive vertical scrolling, internal technical copy, character/emoji icons, native system alerts, and limited analytical drill-down. Click-first navigation takes precedence over scroll-first layouts. Implementation plan and acceptance criteria: [Mobile UX redesign](MOBILE_UX_REDESIGN.md).
 
 ### P0 — Fast Add flow and compact layouts
-- [ ] Redesign Add as a compact action-first screen (Camera, Gallery, Manual, Buy again); keep running cart/budget visible without a full-height form
-- [ ] Open a single accessible **product wizard modal** after capture or gallery selection: **real photo visible immediately** with centered circular spinner overlay → keep the same thumbnail on review with editable fields → **Add & scan next**; no technical status banners, extra taps, page transitions or paid AI calls
-- [ ] Keep actual Camera/Gallery/Buy again photo visible as a compact, tappable, replaceable/removable thumbnail throughout the wizard; no blank photo stage or spinner-only screen
-- [ ] Remove raw AI status text, confidence/detection diagnostics, and "suggestions ready" banners from the standard scan flow; use compact actionable error/retry states and accessible announcements instead
-- [ ] Keep next action visible; prefer taps and bottom-sheet/modal choices; avoid scrolling for core everyday actions on typical Android screens
-- [ ] Handle cancel, retries, failed uploads, camera permissions, keyboard, back button, existing draft, and multiple products without losing confirmed data
-- [ ] Remove user-facing implementation details (provider/service names, API keys, technical quota copy); keep transparency and privacy information in Settings / About / Scan info and show costs when relevant to a deliberate Retry action
+- [x] Implement compact Add launchpad with Camera, Gallery, Manual, Buy again, and budget/cart summary (Android QA passed)
+- [x] Implement photo review modal: real photo with circular spinner overlay → persistent thumbnail + editable fields → Add & scan next (Android QA passed)
+- [x] Compact Camera/Gallery/Buy again thumbnail persists throughout review with view/change/remove controls (Android QA passed)
+- [x] Remove scan-status paragraphs, provider branding and confidence/detection diagnostics from normal Add flow; keep concise error/retry actions and accessibility announcements
+- [x] Keep Add & scan next in fixed wizard footer; Camera/Gallery/Manual/Cart are first-viewport actions (Android acceptance reported)
+- [x] Implement close/discard, retry, manual fallback, permission warnings, keyboard/back, single-save, and multiple-product guard (Android acceptance reported)
+- [x] Keep normal Add UI free of provider/service names; provide on-demand About photo scanning and explicit retry-attempt notice
 
 ### P0 — Unified UI controls and confirmations
-- [ ] Replace system-default confirmations with a reusable, theme-aware **app dialog/bottom sheet** for duplicates, checkout, replace/discard, price confirmation and delete
-- [ ] Define primary/secondary/destructive actions, proper dismissal behavior, loading and error states, Android back, accessibility focus and screen reader labels
+- [ ] Roll out reusable theme-aware app dialogs to checkout and other screens (Add already covers duplicate, discard, previous-price confirmation, photo replacement)
+- [ ] Complete cross-screen app-dialog keyboard/back/accessibility QA (shared component introduced in Add Phase A)
 - [ ] Replace tab/action character glyphs and emojis with one consistent vector icon set; consistent active/inactive states and ≥44dp touch targets
 - [ ] Establish spacing/typography/components: compact cards, consistent row density, tap-target sizes, safe areas and dark/light contrast
+
+- [x] **Phase A Android acceptance confirmed by user:** photo → spinner on actual photo → editable review → save → next; Buy again image/price; manual; duplicates; cancellation, retry, and small-screen keyboard test cases reported working as expected
 
 ### P1 — Genuine interactive Insights
 - [ ] Redesign Insights as a dashboard (at-a-glance total, period change, spending trend chart, categories share, top purchases/products)

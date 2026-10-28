@@ -166,3 +166,24 @@ The reused photo must have the signed-in user's own storage-path prefix, be pres
 **Android QA:** (1) Buy again a previously purchased photo-backed item, enter today's price, save, and verify identical image on Add, Cart and History after checkout/restart. (2) Change its product name to another variant and confirm the old photo disappears before save. (3) Tap Remove photo and verify a placeholder is saved. (4) Choose Gallery/Camera to replace the old photo, verify the new photo is saved instead. (5) Test duplicate Increase quantity; existing row and photo stay unchanged. (6) Switch account and verify the previous user's photo and draft are hidden; no photo from another account can be reused. (7) Test a latest purchase without photo but an older same-product photo. Verify the previous price is *never* entered automatically.
 
 This is a client-only change backed by existing RLS; no migration, provider configuration, Docker or extra scan calls required.
+
+
+## Phase A — Compact Add wizard (Android QA pending)
+
+The Add tab now starts with Camera, Gallery, Enter manually, recent Buy again shortcuts and a compact cart/budget summary. After taking/selecting a photo, the wizard opens with the real thumbnail visible and a centered circular spinner while the single recognition request runs. Once complete, the same photo stays beside the editable name, shelf price and category. The fixed Add & scan next footer remains accessible while the form scrolls.
+
+Manual and Buy again enter the same wizard. Buy again reuses the private historical thumbnail but **does not assume yesterday's price**. The standard flow no longer displays provider names, confidence diagnostics or redundant status banners. The About photo scanning dialog explains image processing; an intentional retry displays a second-attempt notice.
+
+A shared app-styled confirmation dialog replaces default native alerts within Add for duplicate choices, discarded drafts, previous-price approval and changing photos. Other screens migrate in Phase B.
+
+### Device QA checklist
+
+1. Verify Camera, Gallery, Manual, Cart and spending summary fit the normal Android first viewport.
+2. Capture and select gallery photos: real photo + circular spinner → same photo + editable form; one tap saves, returns to Add and clears the draft. No provider/technical copy in normal flow.
+3. Tap to enlarge; change and remove photos; cancel image picker without losing existing data. Inspect resulting photo in Cart and History.
+4. Test Buy again thumbnail and blank price, confirmed historical price, new price and distinct multipack variants.
+5. Test duplicate Increase quantity / Add separately / Cancel and the retained image on quantity increases.
+6. Test dialog Close/Back, unsaved draft discard vs keep editing, network failures, retry, camera permission denial and rapid double tapping.
+7. Test budget forecast, completed checkout, light/dark, small screens with keyboard and large text, and switching between two signed-in accounts.
+
+Automated checks: npm run typecheck, npm run test:logic, npx expo export --platform android. Physical Android acceptance required before PR merge.
