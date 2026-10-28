@@ -101,12 +101,14 @@
 - [x] Keep normal Add UI free of provider/service names; provide on-demand About photo scanning and explicit retry-attempt notice
 
 ### P0 — Unified UI controls and confirmations
-- [ ] Roll out reusable theme-aware app dialogs to checkout and other screens (Add already covers duplicate, discard, previous-price confirmation, photo replacement)
-- [ ] Complete cross-screen app-dialog keyboard/back/accessibility QA (shared component introduced in Add Phase A)
-- [ ] Replace tab/action character glyphs and emojis with one consistent vector icon set; consistent active/inactive states and ≥44dp touch targets
-- [ ] Establish spacing/typography/components: compact cards, consistent row density, tap-target sizes, safe areas and dark/light contrast
+- [x] Extend shared theme-aware dialogs to Cart checkout/remove and Settings sign-out, while retaining Add's existing dialogs (Android QA pending)
+- [ ] Android QA shared dialogs: duplicate, checkout, remove, sign out, Back/outside dismissal, screen readers, errors and busy prevention
+- [x] Use a unified Lucide icon family for tabs, Add, Home, Cart, History, Settings and Budget (Android icon/font QA pending)
+- [x] Apply compact default spacing and typography to Home, Cart, History, Settings and Budget; History uses expandable purchase cards (Android compact-screen QA pending)
 
 - [x] **Phase A Android acceptance confirmed by user:** photo → spinner on actual photo → editable review → save → next; Buy again image/price; manual; duplicates; cancellation, retry, and small-screen keyboard test cases reported working as expected
+
+- [ ] **Phase B Android acceptance:** icon rendering in Expo Go, light/dark themes, expandable History, compact layouts on small phones, checkout/remove/sign-out dialogs, loading/failure states
 
 ### P1 — Genuine interactive Insights
 - [ ] Redesign Insights as a dashboard (at-a-glance total, period change, spending trend chart, categories share, top purchases/products)
