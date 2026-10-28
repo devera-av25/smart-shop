@@ -146,3 +146,12 @@ Last purchase price remains a **reference**. A user must either type the current
 4. Begin manually entering a different product, then select a historical item. Cancel Replace and ensure the draft stays untouched; accept Replace and confirm fields are reset safely.
 5. Add selected product at a *new* current price: existing duplicate prompts still preserve different prices. Verify Save & scan next stays on Add.
 6. Switch between two accounts and confirm only each account's purchases appear; no prior account history flashes into the next account's Add page. Verify no API quota is spent without a photo.
+
+
+## Real-time budget guidance — Android QA pending
+
+The **Add** screen previews the estimated budget impact as soon as a valid shelf price is entered or recognized, before the item is saved. After **Add & scan next**, the current trip's planned cart amount and projected remaining budget update without opening Cart. Cart distinguishes completed purchases (actual spending) from items in the current cart (planned spending); Home warns when the combined forecast approaches or exceeds the overall budget. Forecast warnings do not block adding or checkout. A positive overall budget is required for warnings; zero/unset budgets show a Set Budget prompt.
+
+**QA checklist:** Start with a known budget such as ₱500 and known completed-purchase balance. Preview a ₱150 item before saving; add it and verify the cart forecast on Add. Reach 80% of the limit for a warning; reach exactly 100% for an at-limit message; exceed the limit for a warning including the exact exceeded amount. Test increasing/decreasing a cart item's quantity, then checkout: the cart should reset to zero while actual spending increases by the completed purchase amount, without double counting. Check Home and Cart after each action, and try light/dark themes, manual entry, AI photo recognition and Buy Again. Verify a zero/unset budget shows setup guidance rather than a false over-limit warning.
+
+No Supabase migrations, Edge Function changes, Docker, or additional AI calls are needed. All calculations use integer centavos.
