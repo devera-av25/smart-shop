@@ -2,7 +2,7 @@ import { useRef, useState } from 'react';
 import { router } from 'expo-router';
 import * as ImagePicker from 'expo-image-picker';
 import { ImageManipulator, SaveFormat } from 'expo-image-manipulator';
-import { Alert, Image, Keyboard, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Alert, Image, Keyboard, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { Card, PrimaryButton, Screen, SectionTitle, useUI } from '@/components/ui';
 import { ProductPhoto } from '@/components/ProductPhoto';
 import { formatPhp, parsePhpToMinor, remainingMinor } from '@/features/shopping/calculations';
@@ -26,7 +26,8 @@ export default function AddProductScreen() {
   const [photo, setPhoto] = useState<PhotoDraft | null>(null);
   const [preparing, setPreparing] = useState(false);
   const [saving, setSaving] = useState(false);
-  const savingRef = useRef(false); // Prevent two rapid taps from creating duplicate cart entries.
+  const savingRef = useRef(false);
+  const screenRef = useRef<ScrollView>(null); // Prevent two rapid taps from creating duplicate cart entries.
   const [savedNotice, setSavedNotice] = useState<string | null>(null);
   const [scanning, setScanning] = useState(false);
   const [scanMessage, setScanMessage] = useState<string | null>(null);
@@ -151,6 +152,7 @@ export default function AddProductScreen() {
       setCategory('Groceries');
       setSavedNotice(name.trim());
       Keyboard.dismiss();
+      screenRef.current?.scrollTo({ y: 0, animated: true });
       // Default flow stays on Add: users can scan or type the next product.
     } catch (problem) {
       Alert.alert('Could not add item', problem instanceof Error ? problem.message : 'Please retry.');
@@ -161,7 +163,7 @@ export default function AddProductScreen() {
   }
 
   return (
-    <Screen>
+    <Screen scrollRef={screenRef}>
       <Text style={ui.kicker}>YOUR NEXT PRODUCT</Text>
       <Text style={ui.title}>Add a product</Text>
       <Text style={ui.subtitle}>Shop continuously: scan or enter one product, save it, then add the next. DeepSeek suggests a name, visible price and category for review.</Text>
