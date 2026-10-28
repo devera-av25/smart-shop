@@ -138,7 +138,7 @@
 - [x] Compute Home, Add and Cart budget forecasts from the active trip's paid checkouts and planned cart; show completed lifetime spending separately in Insights
 - [x] Include per-trip budget vs actual, over-budget amounts, and drilldown into every checkout in Insights
 - [x] Add owner-scoped RLS for active-trip editing and security-definer RPCs for checkout/start-new-trip
-- [ ] Apply hosted Supabase migration and verify cloud schema/RLS/RPC definitions against expected
+- [x] Hosted shop-mart migration applied; verified two trip columns, checkout key, two RPCs, active-trip update policy, two column-level grants, checkout index and all 7 existing purchase receipts preserved
 - [ ] Android acceptance: Sunday multi-store checkouts share one budget; Wednesday new budget resets only the active view; no purchase history is lost
 - [ ] Android acceptance: over-budget warning never blocks checkout, and overrun appears under the matching historical trip in Insights
 - [ ] Android acceptance: budget editing without starting new trip, optional trip name, no-limit trip, and no-cart-loss guard
