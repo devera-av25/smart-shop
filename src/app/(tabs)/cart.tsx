@@ -107,17 +107,20 @@ export default function CartScreen() {
           </>
         ) : (
           <Pressable accessibilityRole="button" onPress={() => router.push('/budget')}>
-            <Text style={styles.link}>Set an overall budget to track your spending ↗</Text>
+            <View style={{ minHeight: 44, flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+              <Text style={styles.link}>Set spending limit</Text>
+              <AppIcon name="arrow-up-right" color={colors.primaryDeep} size={16} />
+            </View>
           </Pressable>
         )}
         {budget.status === 'over-budget' && (
           <Text accessibilityRole="alert" style={styles.warning}>
-            ⚠ Your planned total exceeds the budget by {formatPhp(budget.overByMinor)}. You can still checkout.
+            Your planned total exceeds the budget by {formatPhp(budget.overByMinor)}. You can still checkout.
           </Text>
         )}
         {budget.status === 'near-limit' && (
           <Text style={[styles.warning, { color: colors.warning }]}>
-            ⚠ You are approaching your budget limit (80% or more planned).
+            You are approaching your budget limit (80% or more planned).
           </Text>
         )}
         {budget.status === 'at-limit' && (
