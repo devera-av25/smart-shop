@@ -93,7 +93,8 @@
 
 ### P0 — Fast Add flow and compact layouts
 - [ ] Redesign Add as a compact action-first screen (Camera, Gallery, Manual, Buy again); keep running cart/budget visible without a full-height form
-- [ ] Open a single accessible **product wizard modal** after capture or gallery selection: centered circular spinner while analyzing → silently reveal editable review fields → **Add & scan next**; no technical status banners, extra taps, page transitions or additional paid AI requests
+- [ ] Open a single accessible **product wizard modal** after capture or gallery selection: **real photo visible immediately** with centered circular spinner overlay → keep the same thumbnail on review with editable fields → **Add & scan next**; no technical status banners, extra taps, page transitions or paid AI calls
+- [ ] Keep actual Camera/Gallery/Buy again photo visible as a compact, tappable, replaceable/removable thumbnail throughout the wizard; no blank photo stage or spinner-only screen
 - [ ] Remove raw AI status text, confidence/detection diagnostics, and "suggestions ready" banners from the standard scan flow; use compact actionable error/retry states and accessible announcements instead
 - [ ] Keep next action visible; prefer taps and bottom-sheet/modal choices; avoid scrolling for core everyday actions on typical Android screens
 - [ ] Handle cancel, retries, failed uploads, camera permissions, keyboard, back button, existing draft, and multiple products without losing confirmed data
