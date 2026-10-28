@@ -3,6 +3,8 @@ name: Validate Expo App
 on:
   pull_request:
     branches: [main, dev]
+  push:
+    branches: [feature/trip-based-budgets]
   workflow_dispatch:
 
 jobs:
