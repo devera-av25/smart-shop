@@ -114,3 +114,9 @@ Photo uploads go to private hosted Supabase Storage, **not** a local Supabase se
 ## Managing the scan allowance without Docker
 
 Use the **shop-mart hosted SQL Editor**, not a mobile UI or local database. The limit defaults to **100 attempts per account/day** in this development environment. To enable unlimited in development, set `private.ai_scan_settings.daily_limit = NULL` as documented in [AI_SCANNING.md](AI_SCANNING.md). To restore limits, set a number from 1 to 10,000. Only a project admin may update this private setting; running out of attempts never prevents adding products manually. Even unlimited app scans can incur DeepSeek token charges.
+
+## Default Fast Scan Mode (Android QA pending)
+
+**Product decision:** Adding an item should not redirect users to Cart. When they tap **Add & scan next**, a successful save clears the current image and item fields, shows a saved confirmation, dismisses the keyboard and returns the form to the camera/gallery area. The user can scan the next product, select Gallery, or manually type another. A compact current-trip summary shows items, estimated cart total and projected remaining budget; **View cart** and the Cart tab remain available anytime.
+
+Regression checklist: add photo-based and manual items in succession; verify the cart count/subtotal after each save; verify failed saves preserve the photo and fields; try rapid double taps; confirm that checkout still happens only from Cart. Nothing in this feature requires a database migration, AI API change, or local Supabase server.

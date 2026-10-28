@@ -55,10 +55,11 @@
 **Product direction:** optimize sequential, single-item scans during a shopping trip. Avoid multi-product recognition in one photo until a demonstrated need emerges. Any suggested name, price, and category remain editable; only user-confirmed entries affect the cart.
 
 ### Priority 1 — Fast Scan Mode
-- [ ] Provide **Add & Scan Next** alongside **Add to cart**, so repeated scans skip unnecessary navigation
-- [ ] Reset the previous photo and form safely after a successful save; preserve them on errors
-- [ ] Keep the active shopping trip and show a compact running subtotal and budget remaining during scanning
-- [ ] Verify repeated Camera/Gallery scanning and interrupted/failed uploads in Expo Go
+- [x] Default **Add & scan next** to save without navigating; Cart opens only if explicitly chosen
+- [x] Reset photo/name/price/category and return to camera controls after success; preserve form on errors
+- [x] Keep active trip visible with item count, cart total, projected remaining and a View Cart shortcut
+- [x] User confirmed Fast Scan Mode works on Android in Expo Go (default Add & scan next, no forced Cart navigation)
+- [ ] Additional edge-case QA: repeated Camera/Gallery and manual entry, add-failure recovery and double-tap protection
 
 ### Priority 2 — Smart quantity and duplicate handling
 - [ ] Suggest increasing quantity if the same sellable product already exists in the active cart

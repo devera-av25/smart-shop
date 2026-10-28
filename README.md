@@ -74,3 +74,7 @@ Never commit actual environment variables, service-role keys, or AI provider tok
 - Without a provider secret, the app returns a clear message and keeps manual entry and offline category suggestions working.
 
 See [AI provider setup](docs/AI_SCANNING.md). Do not put provider keys in `.env.local`, GitHub, Expo `EXPO_PUBLIC_*`, or chat.
+
+## Continuous shopping (Fast Scan Mode)
+
+The Add screen defaults to **Add & scan next**: after a successful addition it stays on Add, clears the previous product, and returns to the Camera/Gallery controls. Users can add products back-to-back and review Cart only when they choose. A running trip summary displays cart item count, estimated total and projected budget remaining. No changes to the hosted Supabase schema or DeepSeek provider are needed.

@@ -2,10 +2,10 @@ import { useRef, useState } from 'react';
 import { router } from 'expo-router';
 import * as ImagePicker from 'expo-image-picker';
 import { ImageManipulator, SaveFormat } from 'expo-image-manipulator';
-import { Alert, Image, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Alert, Image, Keyboard, Pressable, StyleSheet, Text, TextInput, View, type ScrollViewInstance } from 'react-native';
 import { Card, PrimaryButton, Screen, SectionTitle, useUI } from '@/components/ui';
 import { ProductPhoto } from '@/components/ProductPhoto';
-import { parsePhpToMinor } from '@/features/shopping/calculations';
+import { formatPhp, parsePhpToMinor, remainingMinor } from '@/features/shopping/calculations';
 import { analyzeProductPhoto, type ScanSuggestion } from '@/features/shopping/analyze-product';
 import { SHOP_CATEGORIES, suggestCategory } from '@/features/shopping/category-suggestions';
 import { useShop, type PhotoDraft } from '@/features/shopping/ShopContext';
@@ -18,13 +18,17 @@ export default function AddProductScreen() {
   const ui = useUI();
   const { colors } = useAppTheme();
   const styles = makeStyles(colors);
-  const { addItem, loading, busy, error } = useShop();
+  const { addItem, cart, budgetMinor, spentMinor, estimatedMinor, loading, busy, error } = useShop();
+  const projectedRemaining = remainingMinor(budgetMinor, spentMinor, estimatedMinor);
   const [name, setName] = useState('');
   const [price, setPrice] = useState('');
   const [category, setCategory] = useState('Groceries');
   const [photo, setPhoto] = useState<PhotoDraft | null>(null);
   const [preparing, setPreparing] = useState(false);
   const [saving, setSaving] = useState(false);
+  const savingRef = useRef(false);
+  const screenRef = useRef<ScrollViewInstance>(null); // Prevent two rapid taps from creating duplicate cart entries.
+  const [savedNotice, setSavedNotice] = useState<string | null>(null);
   const [scanning, setScanning] = useState(false);
   const [scanMessage, setScanMessage] = useState<string | null>(null);
   const [suggestion, setSuggestion] = useState<ScanSuggestion | null>(null);
@@ -61,6 +65,7 @@ export default function AddProductScreen() {
 
   function onNameChanged(value: string) {
     userEdited.current.name = true;
+    setSavedNotice(null);
     setName(value);
     if (!userEdited.current.category) {
       setCategory(suggestCategory(value) ?? 'Groceries');
@@ -88,6 +93,7 @@ export default function AddProductScreen() {
         : await ImagePicker.launchImageLibraryAsync(options);
       if (result.canceled || !result.assets.length) return;
 
+      setSavedNotice(null);
       setPreparing(true);
       const asset = result.assets[0];
       // Keep a useful-resolution JPEG, omit EXIF/location and bound upload size.
@@ -121,7 +127,7 @@ export default function AddProductScreen() {
   }
 
   async function handleAdd() {
-    if (preparing || saving || busy) return;
+    if (preparing || savingRef.current || busy || loading || Boolean(error)) return;
     const minor = parsePhpToMinor(price);
     if (!name.trim()) {
       Alert.alert('Product name required', 'Enter a product name before adding it.');
@@ -132,6 +138,7 @@ export default function AddProductScreen() {
       return;
     }
 
+    savingRef.current = true;
     setSaving(true);
     try {
       ++scanVersion.current; // Ignore an in-flight AI response after saving.
@@ -141,22 +148,59 @@ export default function AddProductScreen() {
       setPhoto(null);
       setSuggestion(null);
       setScanMessage(null);
-      router.navigate('/cart');
+      userEdited.current = { name: false, price: false, category: false };
+      setCategory('Groceries');
+      setSavedNotice(name.trim());
+      Keyboard.dismiss();
+      screenRef.current?.scrollTo({ y: 0, animated: true });
+      // Default flow stays on Add: users can scan or type the next product.
     } catch (problem) {
       Alert.alert('Could not add item', problem instanceof Error ? problem.message : 'Please retry.');
     } finally {
+      savingRef.current = false;
       setSaving(false);
     }
   }
 
   return (
-    <Screen>
+    <Screen scrollRef={screenRef}>
       <Text style={ui.kicker}>YOUR NEXT PRODUCT</Text>
       <Text style={ui.title}>Add a product</Text>
-      <Text style={ui.subtitle}>Take a photo or choose one from your gallery. AI suggests a product name, visible price and category; you confirm every detail before adding.</Text>
+      <Text style={ui.subtitle}>Shop continuously: scan or enter one product, save it, then add the next. DeepSeek suggests a name, visible price and category for review.</Text>
 
+      <View style={[styles.tripSummary, { backgroundColor: colors.surface, borderColor: colors.border }]}>
+        <View style={{ flex: 1, gap: 4 }}>
+          <Text style={ui.label}>CURRENT TRIP · {cart.length} {cart.length === 1 ? 'item' : 'items'}</Text>
+          <Text style={[styles.tripTotal, { color: colors.ink }]}>{formatPhp(estimatedMinor)} in cart</Text>
+          <Text style={{ color: projectedRemaining < 0 ? colors.danger : colors.muted, fontSize: 12 }}>
+            Projected remaining: {formatPhp(projectedRemaining)}
+          </Text>
+        </View>
+        <Pressable accessibilityRole="button" accessibilityLabel="View shopping cart"
+          onPress={() => router.navigate('/cart')} style={[styles.cartLink, { backgroundColor: colors.surfaceMuted }]}>
+          <Text style={{ color: colors.primaryDeep, fontWeight: '800' }}>View cart ↗</Text>
+        </Pressable>
+      </View>
+      {savedNotice && (
+        <View accessibilityRole="alert" style={[styles.savedBanner, { backgroundColor: colors.surfaceMuted, borderColor: colors.border }]}>
+          <Text style={{ color: colors.primaryDeep, fontWeight: '800' }}>✓ {savedNotice} added to cart</Text>
+          <Text style={ui.label}>Ready for your next product. Scan or enter another item below.</Text>
+        </View>
+      )}
       <Card>
         <SectionTitle>Product photo</SectionTitle>
+        <View style={styles.photoActions}>
+          <Pressable accessibilityRole="button" accessibilityLabel="Take product photo"
+            disabled={preparing || saving || scanning} onPress={() => { void pickImage('camera'); }}
+            style={styles.photoButton}>
+            <Text style={styles.photoButtonText}>📷  Camera</Text>
+          </Pressable>
+          <Pressable accessibilityRole="button" accessibilityLabel="Choose product photo from gallery"
+            disabled={preparing || saving || scanning} onPress={() => { void pickImage('gallery'); }}
+            style={styles.photoButton}>
+            <Text style={styles.photoButtonText}>▣  Gallery</Text>
+          </Pressable>
+        </View>
         <View style={styles.photoStage}>
           {photo ? (
             <Image source={{ uri: photo.uri }} style={styles.preview} resizeMode="contain"
@@ -170,21 +214,10 @@ export default function AddProductScreen() {
           )}
         </View>
         <Text style={ui.label}>When DeepSeek recognition is enabled, selecting a photo automatically sends a compressed copy to DeepSeek's API. You can always add without a photo.</Text>
-        <View style={styles.photoActions}>
-          <Pressable accessibilityRole="button" accessibilityLabel="Take product photo"
-            disabled={preparing || saving || scanning} onPress={() => { void pickImage('camera'); }}
-            style={styles.photoButton}>
-            <Text style={styles.photoButtonText}>📷  Camera</Text>
-          </Pressable>
-          <Pressable accessibilityRole="button" accessibilityLabel="Choose product photo from gallery"
-            disabled={preparing || saving || scanning} onPress={() => { void pickImage('gallery'); }}
-            style={styles.photoButton}>
-            <Text style={styles.photoButtonText}>▣  Gallery</Text>
-          </Pressable>
-        </View>
         {photo && <Pressable accessibilityRole="button" accessibilityLabel="Remove selected photo"
           disabled={scanning} onPress={() => {
             ++scanVersion.current;
+            setSavedNotice(null);
             setPhoto(null);
             setSuggestion(null);
             setScanning(false);
@@ -230,6 +263,7 @@ export default function AddProductScreen() {
           keyboardType="decimal-pad" placeholder="e.g. 110.50"
           placeholderTextColor={colors.placeholder} value={price} onChangeText={(value) => {
             userEdited.current.price = true;
+            setSavedNotice(null);
             setPrice(value);
           }} />
         <Text style={styles.fieldLabel}>Category</Text>
@@ -239,6 +273,7 @@ export default function AddProductScreen() {
               accessibilityState={{ selected: candidate === category }}
               onPress={() => {
                 userEdited.current.category = true;
+                setSavedNotice(null);
                 setCategory(candidate);
               }}
               style={[styles.chip, candidate === category && styles.selectedChip]}>
@@ -247,15 +282,20 @@ export default function AddProductScreen() {
           ))}
         </View>
         <Text style={ui.label}>Quantity defaults to 1. You can change it in your cart.</Text>
-        <PrimaryButton label={saving || busy ? 'Saving…' : 'Add to cart'}
+        <PrimaryButton label={saving || busy ? 'Saving…' : 'Add & scan next'}
           disabled={saving || busy || preparing || loading || Boolean(error)}
           onPress={() => { void handleAdd(); }} />
+        <Text style={ui.label}>Saves this item and stays on Add. Open Cart whenever you're ready to review or checkout.</Text>
       </Card>
     </Screen>
   );
 }
 
 const makeStyles = (colors: Palette) => StyleSheet.create({
+  tripSummary: { borderRadius: 19, borderWidth: 1, padding: 15, flexDirection: 'row', alignItems: 'center', gap: 12 },
+  tripTotal: { fontWeight: '900', fontSize: 18 },
+  cartLink: { paddingHorizontal: 12, paddingVertical: 11, borderRadius: 12 },
+  savedBanner: { borderRadius: 16, borderWidth: 1, padding: 13, gap: 4 },
   photoStage: { minHeight: 220, borderRadius: 19, overflow: 'hidden', backgroundColor: colors.background,
     justifyContent: 'center', alignItems: 'center' },
   preview: { width: '100%', height: 240 },
