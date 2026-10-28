@@ -5,10 +5,12 @@ import { AppIcon } from '@/components/AppIcon';
 import { Card, PrimaryButton, Screen, SectionTitle, useUI } from '@/components/ui';
 import { formatPhp, parsePhpToMinor } from '@/features/shopping/calculations';
 import { useShop } from '@/features/shopping/ShopContext';
+import { useAppTheme } from '@/theme-provider';
 
 export default function BudgetScreen() {
   const ui = useUI();
-  const { budgetMinor, setBudgetMinor, cloudMode, busy, loading } = useShop();
+  const { colors } = useAppTheme();
+  const { budgetMinor, setBudgetMinor, busy, loading } = useShop();
   const [amount, setAmount] = useState((budgetMinor / 100).toFixed(2));
   const [validationError, setValidationError] = useState<string | null>(null);
 
@@ -31,8 +33,8 @@ export default function BudgetScreen() {
     <Screen>
       <Pressable accessibilityRole="button" accessibilityLabel="Back" onPress={() => router.back()}
         style={{ minHeight: 44, flexDirection: 'row', alignItems: 'center', gap: 7 }}>
-        <AppIcon name="arrow-left" color="#187951" size={20} />
-        <Text style={{ color: '#187951', fontWeight: '800' }}>Back</Text>
+        <AppIcon name="arrow-left" color={colors.primaryDeep} size={20} />
+        <Text style={{ color: colors.primaryDeep, fontWeight: '800' }}>Back</Text>
       </Pressable>
       <Text style={ui.title}>Spending limit</Text>
       <Text style={ui.subtitle}>Choose a limit that works for your shopping.</Text>
@@ -51,7 +53,7 @@ export default function BudgetScreen() {
           <Text style={ui.label}>Current limit</Text>
           <Text style={ui.value}>{formatPhp(budgetMinor)}</Text>
         </View>
-        {validationError && <Text accessibilityRole="alert" style={{ color: '#B73D44', fontSize: 13 }}>{validationError}</Text>}
+        {validationError && <Text accessibilityRole="alert" style={{ color: colors.danger, fontSize: 13 }}>{validationError}</Text>}
         <PrimaryButton label={busy ? 'Saving…' : 'Save budget'} disabled={busy || loading}
           onPress={() => { void save(); }} />
         <PrimaryButton label="Cancel" secondary onPress={() => router.back()} />
