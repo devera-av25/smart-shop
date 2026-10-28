@@ -35,7 +35,7 @@ export default function AddProductScreen() {
   const userId = session?.user.id ?? null;
   const {
     addItem, changeQuantity, cart, purchases, budgetMinor, spentMinor,
-    estimatedMinor, loading, busy, error,
+    estimatedMinor, currentTrip, loading, busy, error,
   } = useShop();
 
   const rememberedProducts = useMemo(() => getRecentProducts(purchases), [purchases]);
@@ -482,7 +482,7 @@ export default function AddProductScreen() {
       <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={styles.hub}>
         <View style={styles.hubHeader}>
           <View style={{ flex: 1 }}>
-            <Text style={ui.kicker}>YOUR SHOPPING TRIP</Text>
+            <Text style={ui.kicker} numberOfLines={1}>{currentTrip?.label?.toUpperCase() || 'CURRENT SHOPPING TRIP'}</Text>
             <Text style={[ui.title, { fontSize: 29 }]}>Add product</Text>
           </View>
           <Pressable accessibilityRole="button" accessibilityLabel={'View cart, ' + cart.length + ' items'}
