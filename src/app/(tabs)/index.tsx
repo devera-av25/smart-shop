@@ -13,7 +13,7 @@ export default function HomeScreen() {
   const ui = useUI();
   const { colors } = useAppTheme();
   const styles = makeStyles(colors);
-  const { budgetMinor, spentMinor, estimatedMinor, cart, purchases, cloudMode, loading, error, refresh } = useShop();
+  const { budgetMinor, spentMinor, estimatedMinor, cart, purchases, currentTrip, loading, error, refresh } = useShop();
   const budget = getBudgetGuidance(budgetMinor, spentMinor, estimatedMinor);
   const actualRemaining = budget.actualRemainingMinor;
   const projectedRemaining = budget.projectedRemainingMinor;
@@ -36,7 +36,21 @@ export default function HomeScreen() {
         </Pressable>
       </View>
 
-      <Text style={[ui.title, { fontSize: 27 }]}>Your spending</Text>
+      <View style={styles.tripHeading}>
+        <View style={{ flex: 1, gap: 3 }}>
+          <Text style={ui.kicker}>CURRENT SHOPPING TRIP</Text>
+          <Text style={[ui.title, { fontSize: 26 }]} numberOfLines={2}>
+            {currentTrip?.label || 'Your shopping trip'}
+          </Text>
+        </View>
+        <Pressable accessibilityRole="button" accessibilityLabel="Start another trip"
+          onPress={() => router.push('/new-trip')} style={[styles.newTripButton, {
+            borderColor: colors.border, backgroundColor: colors.surface,
+          }]}>
+          <AppIcon name="plus" color={colors.primaryDeep} size={18}/>
+          <Text style={{ color: colors.primaryDeep, fontSize: 12, fontWeight: '900' }}>New trip</Text>
+        </Pressable>
+      </View>
 
       {loading && <Card><Text style={ui.subtitle}>Loading your shopping data…</Text></Card>}
       {error && <Card>
@@ -56,18 +70,18 @@ export default function HomeScreen() {
           {budget.hasBudget ? formatPhp(actualRemaining) : '—'}
         </Text>
         <Text style={styles.heroHint}>
-          {budget.hasBudget ? 'After completed checkouts' : 'Set your overall budget to see spending headroom'}
+          {budget.hasBudget ? 'After completed checkouts' : 'Set a limit for this trip'}
         </Text>
         <View style={styles.heroRule} />
         <ProgressBar fraction={budget.hasBudget ? percentageUsed(spentMinor, budgetMinor) / 100 : 0} danger={over} onHero />
         <View style={styles.heroBottom}>
           <View>
-            <Text style={styles.heroMiniLabel}>COMPLETED SPENDING</Text>
+            <Text style={styles.heroMiniLabel}>SPENT THIS TRIP</Text>
             <Text style={styles.heroMiniAmount}>{formatPhp(spentMinor)}</Text>
           </View>
-          <Pressable accessibilityRole="button" accessibilityLabel="Edit overall budget"
+          <Pressable accessibilityRole="button" accessibilityLabel="Edit this trip's budget"
             onPress={() => router.push('/budget')} style={styles.budgetEdit}>
-            <Text style={styles.budgetEditText}>Limit {formatPhp(budgetMinor)}</Text>
+            <Text style={styles.budgetEditText}>{budget.hasBudget ? 'Limit ' + formatPhp(budgetMinor) : 'Set trip limit'}</Text>
               <AppIcon name="arrow-up-right" color="#173322" size={15} />
           </Pressable>
         </View>
@@ -163,6 +177,9 @@ export default function HomeScreen() {
 }
 
 const makeStyles = (colors: Palette) => StyleSheet.create({
+  tripHeading: { flexDirection: 'row', alignItems: 'center', gap: 10 },
+  newTripButton: { minHeight: 44, borderRadius: 13, borderWidth: 1, paddingHorizontal: 11,
+    flexDirection: 'row', gap: 5, alignItems: 'center' },
   budgetNotice: { padding: 11, gap: 10, flexDirection: 'row', alignItems: 'center',
     borderWidth: 1, borderRadius: 14, borderColor: colors.border, backgroundColor: colors.surface },
   budgetWarningText: { fontWeight: '800', fontSize: 13, lineHeight: 19 },
