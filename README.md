@@ -78,3 +78,7 @@ See [AI provider setup](docs/AI_SCANNING.md). Do not put provider keys in `.env.
 ## Continuous shopping (Fast Scan Mode)
 
 The Add screen defaults to **Add & scan next**: after a successful addition it stays on Add, clears the previous product, and returns to the Camera/Gallery controls. Users can add products back-to-back and review Cart only when they choose. A running trip summary displays cart item count, estimated total and projected budget remaining. No changes to the hosted Supabase schema or DeepSeek provider are needed.
+
+## Buy again — remember previous products
+
+The Add tab can reuse a previously purchased product's name, category, and packaging without a new AI scan. It suggests matching items while typing and shows the last paid price strictly as a reference. Users must enter today's shelf price or explicitly confirm the old price still matches before copying it. This uses the signed-in user's existing private purchase history; selecting a past product does not upload a photo or call DeepSeek. Fast Scan Mode and safe duplicate handling remain unchanged.
