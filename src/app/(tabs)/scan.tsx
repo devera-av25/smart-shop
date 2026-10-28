@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import { router } from 'expo-router';
 import * as ImagePicker from 'expo-image-picker';
 import { ImageManipulator, SaveFormat } from 'expo-image-manipulator';
@@ -9,6 +9,10 @@ import { formatPhp, parsePhpToMinor, remainingMinor } from '@/features/shopping/
 import { analyzeProductPhoto, type ScanSuggestion } from '@/features/shopping/analyze-product';
 import { SHOP_CATEGORIES, suggestCategory } from '@/features/shopping/category-suggestions';
 import { findCartDuplicate } from '@/features/shopping/cart-duplicates';
+import {
+  getRecentProducts, findExactRecentProduct, searchRecentProducts,
+  rememberedProductDraft, type RememberedProduct,
+} from '@/features/shopping/remembered-products';
 import { useShop, type PhotoDraft } from '@/features/shopping/ShopContext';
 import { useAppTheme } from '@/theme-provider';
 import { type Palette } from '@/theme';
@@ -19,7 +23,10 @@ export default function AddProductScreen() {
   const ui = useUI();
   const { colors } = useAppTheme();
   const styles = makeStyles(colors);
-  const { addItem, changeQuantity, cart, budgetMinor, spentMinor, estimatedMinor, loading, busy, error } = useShop();
+  const { addItem, changeQuantity, cart, purchases, budgetMinor, spentMinor, estimatedMinor, loading, busy, error } = useShop();
+  // ShopContext already restricts these purchase snapshots to the signed-in account.
+  // No second API call or provider scan is made for the history suggestions.
+  const rememberedProducts = useMemo(() => getRecentProducts(purchases), [purchases]);
   const projectedRemaining = remainingMinor(budgetMinor, spentMinor, estimatedMinor);
   const [name, setName] = useState('');
   const [price, setPrice] = useState('');
@@ -30,12 +37,18 @@ export default function AddProductScreen() {
   const savingRef = useRef(false);
   const screenRef = useRef<ScrollViewInstance>(null); // Prevent two rapid taps from creating duplicate cart entries.
   const [savedNotice, setSavedNotice] = useState<string | null>(null);
+  const [showAllRecent, setShowAllRecent] = useState(false);
   const [scanning, setScanning] = useState(false);
   const [scanMessage, setScanMessage] = useState<string | null>(null);
   const [suggestion, setSuggestion] = useState<ScanSuggestion | null>(null);
   const scanVersion = useRef(0);
   const scanActive = useRef(false);
   const userEdited = useRef({ name: false, price: false, category: false });
+  const exactHistoryMatch = findExactRecentProduct(rememberedProducts, name);
+  const historySuggestions = useMemo(
+    () => searchRecentProducts(rememberedProducts, name),
+    [rememberedProducts, name],
+  );
 
   async function analyzePhoto(photoToAnalyze: PhotoDraft, version: number) {
     if (scanActive.current) return; // Avoid duplicate billable provider calls.
@@ -69,8 +82,64 @@ export default function AddProductScreen() {
     setSavedNotice(null);
     setName(value);
     if (!userEdited.current.category) {
-      setCategory(suggestCategory(value) ?? 'Groceries');
+      // Reuse a prior category only when the complete product name matches.
+      // Partial matches remain suggestions that the shopper must select.
+      const historical = findExactRecentProduct(rememberedProducts, value);
+      setCategory(historical?.category ?? suggestCategory(value) ?? 'Groceries');
     }
+  }
+
+
+  function applyRememberedProduct(item: RememberedProduct) {
+    if (savingRef.current || preparing || scanning || scanActive.current || busy) return;
+    const restored = rememberedProductDraft(item);
+    ++scanVersion.current;
+    userEdited.current = { name: true, price: false, category: true };
+    setPhoto(null); // Historical image previews are not automatically reattached.
+    setSuggestion(null);
+    setScanMessage(null);
+    setSavedNotice(null);
+    setName(restored.name);
+    setCategory(restored.category);
+    setPrice(restored.priceText); // Always blank until today's price is verified.
+    Keyboard.dismiss();
+    screenRef.current?.scrollToEnd({ animated: true });
+  }
+
+  function chooseRememberedProduct(item: RememberedProduct) {
+    if (savingRef.current || preparing || scanning || scanActive.current || busy) return;
+    if (!name.trim() && !price.trim() && !photo) {
+      applyRememberedProduct(item);
+      return;
+    }
+    Alert.alert(
+      'Replace unsaved product?',
+      'This will replace the current name, category, price and selected photo. Nothing already in Cart will change.',
+      [
+        { text: 'Keep editing', style: 'cancel' },
+        { text: 'Use previous product', onPress: () => applyRememberedProduct(item) },
+      ],
+    );
+  }
+
+  function confirmHistoricalPrice(item: RememberedProduct) {
+    if (savingRef.current || preparing || scanning) return;
+    Alert.alert(
+      'Confirm the current shelf price',
+      'Last paid ' + formatPhp(item.lastPaidMinor) + ' on ' +
+        new Date(item.lastBoughtAt).toLocaleDateString('en-PH') +
+        '. Only reuse this price if you have checked that today\'s shelf price is the same.',
+      [
+        { text: 'Cancel', style: 'cancel' },
+        {
+          text: 'Price matches today',
+          onPress: () => {
+            userEdited.current.price = true;
+            setPrice((item.lastPaidMinor / 100).toFixed(2));
+          },
+        },
+      ],
+    );
   }
 
 
@@ -251,6 +320,41 @@ export default function AddProductScreen() {
           <Text style={ui.label}>Ready for your next product. Scan or enter another item below.</Text>
         </View>
       )}
+      {rememberedProducts.length > 0 && (
+        <Card>
+          <View style={ui.row}>
+            <SectionTitle>Buy again</SectionTitle>
+            <Text style={ui.label}>From your purchase history</Text>
+          </View>
+          <Text style={ui.subtitle}>
+            Select a previous product to skip AI scanning. Confirm today's price before adding.
+          </Text>
+          {(showAllRecent ? rememberedProducts : rememberedProducts.slice(0, 3)).map((item) => (
+            <Pressable key={item.key} accessibilityRole="button"
+              accessibilityLabel={'Reuse ' + item.name + ', last paid ' + formatPhp(item.lastPaidMinor)}
+              disabled={saving || preparing || scanning || busy}
+              onPress={() => chooseRememberedProduct(item)}
+              style={[styles.recentRow, { borderColor: colors.border, backgroundColor: colors.background }]}>
+              <ProductPhoto imagePath={item.imagePath} label={item.name} expandable={false} size={46} />
+              <View style={{ flex: 1, gap: 3 }}>
+                <Text style={{ color: colors.ink, fontWeight: '800' }} numberOfLines={2}>{item.name}</Text>
+                <Text style={ui.label}>{item.category} · Last paid {formatPhp(item.lastPaidMinor)}</Text>
+              </View>
+              <Text style={{ color: colors.primaryDeep, fontWeight: '800' }}>Reuse ↗</Text>
+            </Pressable>
+          ))}
+          {rememberedProducts.length > 3 && (
+            <Pressable accessibilityRole="button"
+              accessibilityLabel={showAllRecent ? 'Show fewer previous products' : 'Show more previous products'}
+              onPress={() => setShowAllRecent(!showAllRecent)} style={{ paddingVertical: 7 }}>
+              <Text style={{ color: colors.primary, fontWeight: '800' }}>
+                {showAllRecent ? 'Show fewer' : 'Show more previous products'}
+              </Text>
+            </Pressable>
+          )}
+          <Text style={ui.label}>Previous prices are references only. Reusing a product never adds it automatically.</Text>
+        </Card>
+      )}
       <Card>
         <SectionTitle>Product photo</SectionTitle>
         <View style={styles.photoActions}>
@@ -322,6 +426,21 @@ export default function AddProductScreen() {
         <TextInput accessibilityLabel="Product name" style={ui.input}
           placeholder="e.g. Fresh milk 1L" placeholderTextColor={colors.placeholder}
           value={name} onChangeText={onNameChanged} maxLength={100} editable={!saving} />
+        {name.trim().length >= 2 && !exactHistoryMatch && historySuggestions.length > 0 && (
+          <View style={[styles.historyHints, { borderColor: colors.border, backgroundColor: colors.surfaceMuted }]}>
+            <Text style={ui.label}>Previously purchased — select an exact product</Text>
+            {historySuggestions.map((item) => (
+              <Pressable key={item.key} accessibilityRole="button"
+                accessibilityLabel={'Choose previous product ' + item.name}
+                disabled={saving || preparing || scanning}
+                onPress={() => chooseRememberedProduct(item)} style={{ paddingVertical: 7 }}>
+                <Text style={{ color: colors.primaryDeep, fontWeight: '700' }}>
+                  {item.name} · Last paid {formatPhp(item.lastPaidMinor)}
+                </Text>
+              </Pressable>
+            ))}
+          </View>
+        )}
         <Text style={styles.fieldLabel}>Unit price (₱)</Text>
         <TextInput accessibilityLabel="Unit price in Philippine pesos" style={ui.input}
           keyboardType="decimal-pad" placeholder="e.g. 110.50"
@@ -330,6 +449,23 @@ export default function AddProductScreen() {
             setSavedNotice(null);
             setPrice(value);
           }} />
+        {exactHistoryMatch && (
+          <View style={[styles.historyReference, { borderColor: colors.border, backgroundColor: colors.surfaceMuted }]}>
+            <Text style={{ color: colors.ink, fontWeight: '700' }}>
+              Last paid: {formatPhp(exactHistoryMatch.lastPaidMinor)}
+            </Text>
+            <Text style={ui.label}>
+              Previous purchase on {new Date(exactHistoryMatch.lastBoughtAt).toLocaleDateString('en-PH')}.
+              This is not today's verified shelf price.
+            </Text>
+            <Pressable accessibilityRole="button" accessibilityLabel="Use previously paid price after checking shelf"
+              disabled={saving || preparing || scanning}
+              onPress={() => confirmHistoricalPrice(exactHistoryMatch)}
+              style={{ paddingVertical: 7, alignSelf: 'flex-start' }}>
+              <Text style={{ color: colors.primaryDeep, fontWeight: '800' }}>Use last price (confirm first) ↗</Text>
+            </Pressable>
+          </View>
+        )}
         <Text style={styles.fieldLabel}>Category</Text>
         <View style={styles.chips}>
           {categories.map((candidate) => (
@@ -357,6 +493,9 @@ export default function AddProductScreen() {
 }
 
 const makeStyles = (colors: Palette) => StyleSheet.create({
+  recentRow: { flexDirection: 'row', alignItems: 'center', gap: 10, borderWidth: 1, borderRadius: 14, padding: 9 },
+  historyHints: { borderWidth: 1, borderRadius: 14, paddingHorizontal: 12, paddingVertical: 7, gap: 2 },
+  historyReference: { borderWidth: 1, borderRadius: 14, padding: 12, gap: 5 },
   tripSummary: { borderRadius: 19, borderWidth: 1, padding: 15, flexDirection: 'row', alignItems: 'center', gap: 12 },
   tripTotal: { fontWeight: '900', fontSize: 18 },
   cartLink: { paddingHorizontal: 12, paddingVertical: 11, borderRadius: 12 },
