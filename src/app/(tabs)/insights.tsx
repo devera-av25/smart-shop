@@ -140,29 +140,39 @@ export default function InsightsScreen() {
       </Text>}
 
       <Card style={styles.hero}>
-        <Text style={ui.label}>Spent · {summary.periodLabel}</Text>
-        <Text style={styles.heroAmount} numberOfLines={1} adjustsFontSizeToFit>
-          {formatPhp(summary.totalMinor)}
-        </Text>
+        <View style={styles.heroTop}>
+          <View style={styles.heroTitleStack}>
+            <Text style={styles.heroEyebrow}>
+              TOTAL SPENT  /  {summary.periodLabel.toUpperCase()}
+            </Text>
+            <Text style={styles.heroAmount} numberOfLines={1} adjustsFontSizeToFit>
+              {formatPhp(summary.totalMinor)}
+            </Text>
+          </View>
+          <View style={styles.heroReceipt}>
+            <AppIcon name="receipt-text" color={colors.accent} size={25} />
+          </View>
+        </View>
+        <View style={styles.heroDivider} />
         <View style={styles.heroBottom}>
           <View style={styles.tripBadge}>
-            <AppIcon name="shopping-bag" color={colors.primaryDeep} size={17} />
+            <AppIcon name="shopping-bag" color={colors.accent} size={16} />
             <Text style={styles.tripCount}>
-              {summary.purchaseCount} {summary.purchaseCount === 1 ? 'trip' : 'trips'}
+              {summary.purchaseCount} {summary.purchaseCount === 1 ? 'checkout' : 'checkouts'}
             </Text>
           </View>
           {change === null ? (
             <Text style={styles.changeNeutral}>
-              {period === 'all' ? 'Lifetime spending' : 'No prior-period comparison'}
+              {period === 'all' ? 'All completed purchases' : 'Not enough earlier data to compare'}
             </Text>
           ) : (
             <View style={styles.changeRow}>
               <AppIcon name={change > 0 ? 'trending-up' : change < 0 ? 'trending-down' : 'minus'}
-                color={change > 0 ? colors.warning : colors.primaryDeep} size={16} />
+                color={change > 0 ? colors.warning : colors.accent} size={16} />
               <Text style={[styles.changeText, {
-                color: change > 0 ? colors.warning : colors.primaryDeep,
+                color: change > 0 ? colors.warning : colors.heroText,
               }]}>
-                {Math.abs(change).toFixed(1)}% {change > 0 ? 'more' : change < 0 ? 'less' : 'change'} vs prior
+                {Math.abs(change).toFixed(1)}% {change > 0 ? 'higher' : change < 0 ? 'lower' : 'unchanged'} vs previous
               </Text>
             </View>
           )}
@@ -184,7 +194,7 @@ export default function InsightsScreen() {
           <Card>
             <View style={styles.sectionHeader}>
               <SectionTitle>Spending trend</SectionTitle>
-              <Text style={ui.label}>Tap a bar to filter</Text>
+              <Text style={styles.chartHint}>TAP A BAR</Text>
             </View>
             <ScrollView horizontal showsHorizontalScrollIndicator={false}
               contentContainerStyle={styles.chartScroll}>
@@ -207,9 +217,10 @@ export default function InsightsScreen() {
                           bucket.totalMinor > 0 ? colors.primary : colors.track,
                       }]} />
                     </View>
-                    <Text numberOfLines={1} style={[styles.chartLabel, {
-                      color: active ? colors.primaryDeep : colors.muted,
-                    }]}>{bucket.label}</Text>
+                    <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.86}
+                      style={[styles.chartLabel, {
+                        color: active ? colors.primaryDeep : colors.muted,
+                      }]}>{bucket.label}</Text>
                   </Pressable>
                 );
               })}
@@ -256,7 +267,9 @@ export default function InsightsScreen() {
                     backgroundColor: selectedCategory === category.name ? colors.accent : colors.primary,
                   }]} />
                 </View>
-                <Text style={ui.label}>{Math.round(category.share * 100)}% of itemized spending</Text>
+                <Text style={styles.categoryShare}>
+                  {Math.round(category.share * 100)}% of purchases · Tap to explore
+                </Text>
               </Pressable>
             ))}
           </Card>
@@ -395,29 +408,39 @@ const makeStyles = (colors: Palette) => StyleSheet.create({
   periodTabs: { flexDirection: 'row', borderRadius: 15, padding: 4, gap: 4 },
   periodTab: { minHeight: 43, flex: 1, justifyContent: 'center', alignItems: 'center', borderRadius: 12 },
   periodText: { fontWeight: '900', fontSize: 13 },
-  hero: { padding: 17, gap: 8 },
-  heroAmount: { color: colors.ink, fontWeight: '900', fontSize: 33, letterSpacing: -1.1 },
+  // Receipt-inspired, deliberately distinct from the white data cards.
+  hero: { padding: 16, gap: 10, backgroundColor: colors.hero, borderColor: colors.hero },
+  heroTop: { flexDirection: 'row', alignItems: 'center', gap: 10 },
+  heroTitleStack: { flex: 1, gap: 7, minWidth: 0 },
+  heroEyebrow: { color: colors.heroMuted, fontSize: 10, fontWeight: '900', letterSpacing: 1.1 },
+  heroAmount: { color: colors.heroText, fontWeight: '900', fontSize: 32, lineHeight: 42, letterSpacing: -1.1 },
+  heroReceipt: { width: 46, height: 46, alignItems: 'center', justifyContent: 'center',
+    borderRadius: 14, backgroundColor: '#FFFFFF18' },
+  heroDivider: { borderBottomWidth: 1, borderStyle: 'dashed', borderColor: '#78937C66' },
   heroBottom: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 8 },
   tripBadge: { flexDirection: 'row', alignItems: 'center', gap: 6 },
-  tripCount: { color: colors.primaryDeep, fontSize: 12, fontWeight: '800' },
+  tripCount: { color: colors.heroText, fontSize: 12, fontWeight: '800' },
   changeRow: { flexDirection: 'row', gap: 4, alignItems: 'center' },
   changeText: { fontWeight: '800', fontSize: 11 },
-  changeNeutral: { color: colors.muted, fontSize: 11 },
+  changeNeutral: { color: colors.heroMuted, fontSize: 11, flexShrink: 1 },
   sectionHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 8 },
-  chartScroll: { gap: 4, paddingVertical: 6 },
-  chartColumn: { width: 45, minHeight: 123, padding: 3, borderRadius: 10, alignItems: 'center',
+  chartHint: { color: colors.muted, fontSize: 10, fontWeight: '800', letterSpacing: 0.7 },
+  // The default month/day labels need real text width and side breathing room.
+  chartScroll: { gap: 4, paddingVertical: 6, paddingHorizontal: 8 },
+  chartColumn: { width: 56, minHeight: 123, padding: 2, borderRadius: 10, alignItems: 'center',
     justifyContent: 'flex-end', gap: 7 },
   barArea: { height: 89, width: 30, justifyContent: 'flex-end', alignItems: 'center' },
   chartBar: { width: 25, borderTopLeftRadius: 7, borderTopRightRadius: 7 },
-  chartLabel: { fontSize: 10, fontWeight: '700', width: 45, textAlign: 'center' },
+  chartLabel: { fontSize: 10, fontWeight: '700', width: 56, textAlign: 'center' },
   selectedHint: { flexDirection: 'row', alignItems: 'center', borderRadius: 12, paddingLeft: 10 },
   selectedText: { color: colors.primaryDeep, fontSize: 12, fontWeight: '700', flex: 1 },
   clearSmall: { minWidth: 44, minHeight: 44, alignItems: 'center', justifyContent: 'center' },
-  categoryRow: { borderRadius: 12, minHeight: 58, paddingVertical: 6, paddingHorizontal: 8, gap: 5 },
+  categoryRow: { borderRadius: 12, minHeight: 54, paddingVertical: 6, paddingHorizontal: 8, gap: 5 },
   categoryTextRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 8 },
   categoryName: { flex: 1, color: colors.ink, fontSize: 13, fontWeight: '800' },
   categoryAmount: { color: colors.primaryDeep, fontSize: 13, fontWeight: '800' },
-  track: { height: 7, borderRadius: 6, overflow: 'hidden' },
+  categoryShare: { color: colors.muted, fontSize: 11, lineHeight: 15 },
+  track: { height: 6, borderRadius: 6, overflow: 'hidden' },
   fill: { height: '100%', borderRadius: 6 },
   topProducts: { gap: 4 },
   productRow: { flexDirection: 'row', alignItems: 'center', minHeight: 48, gap: 10 },
