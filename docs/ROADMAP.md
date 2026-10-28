@@ -58,7 +58,8 @@
 - [x] Default **Add & scan next** to save without navigating; Cart opens only if explicitly chosen
 - [x] Reset photo/name/price/category and return to camera controls after success; preserve form on errors
 - [x] Keep active trip visible with item count, cart total, projected remaining and a View Cart shortcut
-- [ ] Verify repeated Camera/Gallery and manual entry, add-failure recovery and double-tap protection in Expo Go
+- [x] User confirmed Fast Scan Mode works on Android in Expo Go (default Add & scan next, no forced Cart navigation)
+- [ ] Additional edge-case QA: repeated Camera/Gallery and manual entry, add-failure recovery and double-tap protection
 
 ### Priority 2 — Smart quantity and duplicate handling
 - [ ] Suggest increasing quantity if the same sellable product already exists in the active cart
