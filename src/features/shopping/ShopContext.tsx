@@ -85,14 +85,21 @@ export function ShopProvider({ children }: { children: ReactNode }) {
   const [budgetMinor, setBudget] = useState(supabaseConfigured ? 0 : 200000);
   const [cart, setCart] = useState<CartItem[]>(supabaseConfigured ? [] : sampleCart);
   const [purchases, setPurchases] = useState<Purchase[]>([]);
+  const [loadedForUserId, setLoadedForUserId] = useState<string | null>(null);
   const [tripId, setTripId] = useState<string | null>(null);
   const [loading, setLoading] = useState(supabaseConfigured);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const busyRef = useRef(false);
 
-  const estimatedMinor = totalItemsMinor(cart);
-  const spentMinor = purchases.reduce((sum, purchase) => sum + purchase.totalMinor, 0);
+  // Guard every exposed snapshot before the async effect refreshes after a
+  // sign-in or account switch. This prevents one account's history/cart from
+  // appearing briefly for another user while Supabase reloads owner-scoped data.
+  const ownerMatches = !supabaseConfigured || (Boolean(userId) && loadedForUserId === userId);
+  const visibleCart = ownerMatches ? cart : [];
+  const visiblePurchases = ownerMatches ? purchases : [];
+  const estimatedMinor = totalItemsMinor(visibleCart);
+  const spentMinor = visiblePurchases.reduce((sum, purchase) => sum + purchase.totalMinor, 0);
 
   const refresh = useCallback(async () => {
     const client = supabase;
@@ -131,6 +138,7 @@ export function ShopProvider({ children }: { children: ReactNode }) {
         totalMinor: Number(purchase.total_minor),
         items: (purchase.purchase_items ?? []).map(toCartItem),
       })));
+      setLoadedForUserId(userId);
     } catch (problem) {
       if (currentUserRef.current === userId) {
         setError(problem instanceof Error ? problem.message : 'Failed to load shopping data');
@@ -146,6 +154,7 @@ export function ShopProvider({ children }: { children: ReactNode }) {
       setBudget(0);
       setCart([]);
       setPurchases([]);
+      setLoadedForUserId(null);
       setTripId(null);
       setLoading(false);
       setError(null);
@@ -254,7 +263,7 @@ export function ShopProvider({ children }: { children: ReactNode }) {
   }
 
   async function completeCheckout(): Promise<boolean> {
-    if (cart.length === 0) return false;
+    if (visibleCart.length === 0) return false;
     if (!supabaseConfigured) {
       const snapshot = cart.map((item) => ({ ...item }));
       setPurchases((previous) => [{
@@ -276,7 +285,8 @@ export function ShopProvider({ children }: { children: ReactNode }) {
 
   const value: ShopState = {
     cloudMode: supabaseConfigured, loading, busy, error, refresh,
-    budgetMinor, cart, purchases, estimatedMinor, spentMinor,
+    budgetMinor: ownerMatches ? budgetMinor : 0,
+    cart: visibleCart, purchases: visiblePurchases, estimatedMinor, spentMinor,
     setBudgetMinor, addItem, changeQuantity, removeItem, completeCheckout,
   };
   return <ShopContext.Provider value={value}>{children}</ShopContext.Provider>;
