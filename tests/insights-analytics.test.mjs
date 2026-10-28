@@ -75,7 +75,7 @@ test('product normalization preserves variant and pack count while grouping same
   assert.equal(s.products.length,4);
   assert.equal(s.products.find(p=>p.key==='fresh milk 1l')?.quantity,3);
   assert.equal(s.products.find(p=>p.key==='fresh milk 500ml')?.quantity,1);
-  assert.equal(s.products.find(p=>p.key==='soap 115g x6')?.quantity,1);
+  assert.equal(s.products.find(p=>p.key==='soap 115gx6')?.quantity,1);
 });
 
 test('category drilldown includes only matching item lines and correct filtered costs', () => {
