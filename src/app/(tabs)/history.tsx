@@ -1,4 +1,6 @@
-import { StyleSheet, Text, View } from 'react-native';
+import { useState } from 'react';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { AppIcon } from '@/components/AppIcon';
 import { ProductPhoto } from '@/components/ProductPhoto';
 import { Card, Screen, SectionTitle, useUI } from '@/components/ui';
 import { formatPhp } from '@/features/shopping/calculations';
@@ -10,47 +12,78 @@ export default function HistoryScreen() {
   const ui = useUI();
   const { colors } = useAppTheme();
   const styles = makeStyles(colors);
-  const { purchases, cloudMode, loading, error } = useShop();
+  const { purchases, loading, error } = useShop();
+  const [expanded, setExpanded] = useState<string[]>([]);
+
+  function toggle(id: string) {
+    setExpanded((current) => current.includes(id)
+      ? current.filter((item) => item !== id) : [...current, id]);
+  }
+
   return (
     <Screen>
-      <Text style={ui.kicker}>ACTUAL SPENDING</Text>
-      <Text style={ui.title}>Purchase history</Text>
-      <Text style={ui.subtitle}>Only confirmed checkouts appear here, never unfinished carts.</Text>
-      {loading && <Text style={ui.subtitle}>Loading purchase history…</Text>}
+      <Text style={ui.title}>History</Text>
+      <Text style={ui.subtitle}>Completed shopping trips · {purchases.length}</Text>
+      {loading && <Text style={ui.subtitle}>Loading your purchases…</Text>}
       {error && <Text style={{ color: colors.danger }}>{error}</Text>}
       {purchases.length === 0 && !loading && !error ? (
         <Card>
           <SectionTitle>No purchases yet</SectionTitle>
-          <Text style={ui.subtitle}>Confirm a checkout from the cart to see your first purchase.</Text>
+          <Text style={ui.subtitle}>Your completed shopping trips will appear here.</Text>
         </Card>
-      ) : purchases.map((purchase) => (
-        <Card key={purchase.id}>
-          <View style={ui.row}>
-            <View style={{ flex: 1 }}>
-              <Text style={styles.title}>Completed shopping</Text>
-              <Text style={ui.label}>{new Date(purchase.purchasedAt).toLocaleString()}</Text>
-            </View>
-            <Text style={styles.total}>{formatPhp(purchase.totalMinor)}</Text>
-          </View>
-          <View style={ui.divider} />
-          {purchase.items.map((item) => (
-            <View style={[ui.row, { gap: 12 }]} key={item.id}>
-              <ProductPhoto imagePath={item.imagePath} localUri={item.localUri} label={item.name} size={54} />
-              <Text style={styles.itemName}>{item.name} × {item.quantity}</Text>
-              <Text style={styles.itemTotal}>{formatPhp(item.quantity * item.unitPriceMinor)}</Text>
-            </View>
-          ))}
-        </Card>
-      ))}
-      <Text style={styles.note}>{cloudMode ? 'Signed-in purchases are saved to your Supabase account.' : 'Demo purchase history resets with an app restart.'}</Text>
+      ) : purchases.map((purchase) => {
+        const isExpanded = expanded.includes(purchase.id);
+        return (
+          <Card key={purchase.id} style={styles.purchaseCard}>
+            <Pressable accessibilityRole="button" accessibilityLabel={
+              (isExpanded ? 'Collapse' : 'Expand') + ' purchase from ' +
+              new Date(purchase.purchasedAt).toLocaleDateString()
+            } accessibilityState={{ expanded: isExpanded }} onPress={() => toggle(purchase.id)}
+              style={styles.purchaseHeader}>
+              <View style={[styles.receiptIcon, { backgroundColor: colors.surfaceMuted }]}>
+                <AppIcon name="receipt-text" size={22} color={colors.primaryDeep} />
+              </View>
+              <View style={{ flex: 1, gap: 3 }}>
+                <Text style={styles.date}>{new Date(purchase.purchasedAt).toLocaleDateString('en-PH',
+                  { year: 'numeric', month: 'short', day: 'numeric' })}</Text>
+                <Text style={ui.label}>{purchase.items.length} products</Text>
+              </View>
+              <View style={{ alignItems: 'flex-end', gap: 4 }}>
+                <Text style={styles.total}>{formatPhp(purchase.totalMinor)}</Text>
+                <AppIcon name={isExpanded ? 'chevron-up' : 'chevron-down'} size={18} color={colors.muted} />
+              </View>
+            </Pressable>
+            {isExpanded && (
+              <View style={[styles.itemList, { borderTopColor: colors.border }]}>
+                {purchase.items.map((item) => (
+                  <View style={[styles.item, { borderBottomColor: colors.border }]} key={item.id}>
+                    <ProductPhoto imagePath={item.imagePath} localUri={item.localUri}
+                      label={item.name} size={45} />
+                    <View style={{ flex: 1, gap: 3 }}>
+                      <Text style={styles.itemName}>{item.name}</Text>
+                      <Text style={ui.label}>Qty {item.quantity} · {formatPhp(item.unitPriceMinor)} each</Text>
+                    </View>
+                    <Text style={styles.itemTotal}>{formatPhp(item.quantity * item.unitPriceMinor)}</Text>
+                  </View>
+                ))}
+              </View>
+            )}
+          </Card>
+        );
+      })}
     </Screen>
   );
 }
 
 const makeStyles = (colors: Palette) => StyleSheet.create({
-  title: { color: colors.ink, fontSize: 15, fontWeight: '800' },
-  total: { color: colors.primaryDeep, fontSize: 17, fontWeight: '800' },
-  itemName: { color: colors.muted, fontSize: 13, flex: 1 },
-  itemTotal: { color: colors.ink, fontSize: 13, fontWeight: '700' },
-  note: { color: colors.muted, textAlign: 'center', fontSize: 12 },
+  purchaseCard: { padding: 12, gap: 0 },
+  purchaseHeader: { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 60 },
+  receiptIcon: { height: 45, width: 45, borderRadius: 13, alignItems: 'center', justifyContent: 'center' },
+  date: { color: colors.ink, fontSize: 15, fontWeight: '800' },
+  total: { color: colors.primaryDeep, fontSize: 16, fontWeight: '900' },
+  itemList: { marginTop: 12, borderTopWidth: 1, paddingTop: 7, gap: 2 },
+  item: { minHeight: 60, flexDirection: 'row', alignItems: 'center', gap: 10,
+    borderBottomWidth: StyleSheet.hairlineWidth, paddingVertical: 6 },
+  itemName: { color: colors.ink, fontSize: 13, fontWeight: '700' },
+  itemTotal: { color: colors.ink, fontSize: 13, fontWeight: '800' },
 });
