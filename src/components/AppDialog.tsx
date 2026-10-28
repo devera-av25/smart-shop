@@ -44,6 +44,8 @@ export function AppDialog({
                   accessibilityLabel={action.label} onPress={() => onAction(action)}
                   style={[styles.action, {
                     backgroundColor: prominent ? colors.primary : colors.surfaceMuted,
+                    borderColor: action.kind === 'danger' ? colors.danger : 'transparent',
+                    borderWidth: action.kind === 'danger' ? 1 : 0,
                   }]}>
                   <Text style={[styles.actionText, {
                     color: action.kind === 'danger' ? colors.danger :
