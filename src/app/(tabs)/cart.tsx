@@ -1,5 +1,8 @@
+import { useState } from 'react';
 import { router } from 'expo-router';
-import { Alert, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { AppDialog, type DialogConfig, type DialogAction } from '@/components/AppDialog';
+import { AppIcon } from '@/components/AppIcon';
 import { ProductPhoto } from '@/components/ProductPhoto';
 import { Card, PrimaryButton, ProgressBar, Screen, SectionTitle, useUI } from '@/components/ui';
 import { formatPhp } from '@/features/shopping/calculations';
@@ -14,38 +17,76 @@ export default function CartScreen() {
   const styles = makeStyles(colors);
   const { cart, budgetMinor, spentMinor, estimatedMinor, changeQuantity, removeItem, completeCheckout, busy, loading, cloudMode, error } = useShop();
   const budget = getBudgetGuidance(budgetMinor, spentMinor, estimatedMinor);
+  const [dialog, setDialog] = useState<DialogConfig | null>(null);
+  const [actionError, setActionError] = useState<string | null>(null);
+  const [checkingOut, setCheckingOut] = useState(false);
+
+  function errorMessage() {
+    setActionError('Could not update your cart. Check your connection and try again.');
+  }
+
+  function dismissDialog() {
+    const onDismiss = dialog?.onDismiss;
+    setDialog(null);
+    onDismiss?.();
+  }
+
+  function runDialogAction(action: DialogAction) {
+    setDialog(null);
+    action.onPress();
+  }
+
+  async function checkout() {
+    if (checkingOut || busy) return;
+    setCheckingOut(true);
+    setActionError(null);
+    try {
+      if (await completeCheckout()) router.navigate('/history');
+    } catch {
+      setActionError('Checkout did not complete. Your items are still in the cart.');
+    } finally {
+      setCheckingOut(false);
+    }
+  }
+
+  function askRemove(id: string, name: string) {
+    if (busy || checkingOut) return;
+    setDialog({
+      title: 'Remove item?',
+      message: name + ' will be removed from your cart.',
+      actions: [
+        { label: 'Keep item', kind: 'secondary', onPress: () => {} },
+        { label: 'Remove item', kind: 'danger', onPress: () => {
+          setActionError(null);
+          void removeItem(id).catch(errorMessage);
+        } },
+      ],
+    });
+  }
 
   function confirmCheckout() {
-    if (cart.length === 0 || busy || loading) return;
-    Alert.alert('Confirm purchase',
-      'Record ' + formatPhp(estimatedMinor) +
-      ' as actual spending? This confirms the purchase and clears your current cart.' +
-      (budget.status === 'over-budget'
-        ? '\n\n⚠ Projected spending exceeds your overall budget by ' + formatPhp(budget.overByMinor) + '.'
-        : ''),
-    [
-      { text: 'Cancel', style: 'cancel' },
-      { text: 'Confirm', onPress: () => {
-        void (async () => {
-          try {
-            if (await completeCheckout()) router.navigate('/history');
-          } catch (problem) {
-            Alert.alert('Checkout failed', problem instanceof Error ? problem.message : 'Please retry.');
-          }
-        })();
-      } },
-    ]);
+    if (cart.length === 0 || busy || loading || checkingOut) return;
+    setDialog({
+      title: 'Confirm checkout?',
+      message: 'Move ' + formatPhp(estimatedMinor) + ' from your planned cart to completed spending?' +
+        (budget.status === 'over-budget' ?
+          '\n\nThis would exceed your budget by ' + formatPhp(budget.overByMinor) + '.' : ''),
+      actions: [
+        { label: 'Keep shopping', kind: 'secondary', onPress: () => {} },
+        { label: 'Complete checkout', kind: 'primary', onPress: () => { void checkout(); } },
+      ],
+    });
   }
 
   return (
     <Screen>
-      <Text style={ui.kicker}>SHOPPING SESSION</Text>
       <Text style={ui.title}>My cart</Text>
-      <Text style={ui.subtitle}>Edit quantities before checkout. Your cart is an estimate until you confirm.</Text>
+      <Text style={ui.subtitle}>Review products before checkout.</Text>
       {loading && <Text style={ui.subtitle}>Loading your cart…</Text>}
       {error && <Text style={{ color: colors.danger }}>{error}</Text>}
+      {actionError && <Text accessibilityRole="alert" style={{ color: colors.danger }}>{actionError}</Text>}
       <Card>
-        <SectionTitle>Budget before checkout</SectionTitle>
+        <SectionTitle>Spending overview</SectionTitle>
         <View style={ui.row}>
           <Text style={ui.label}>Completed purchases (actual)</Text>
           <Text style={styles.remaining}>{formatPhp(spentMinor)}</Text>
@@ -66,17 +107,20 @@ export default function CartScreen() {
           </>
         ) : (
           <Pressable accessibilityRole="button" onPress={() => router.push('/budget')}>
-            <Text style={styles.link}>Set an overall budget to track your spending ↗</Text>
+            <View style={{ minHeight: 44, flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+              <Text style={styles.link}>Set spending limit</Text>
+              <AppIcon name="arrow-up-right" color={colors.primaryDeep} size={16} />
+            </View>
           </Pressable>
         )}
         {budget.status === 'over-budget' && (
           <Text accessibilityRole="alert" style={styles.warning}>
-            ⚠ Your planned total exceeds the budget by {formatPhp(budget.overByMinor)}. You can still checkout.
+            Your planned total exceeds the budget by {formatPhp(budget.overByMinor)}. You can still checkout.
           </Text>
         )}
         {budget.status === 'near-limit' && (
           <Text style={[styles.warning, { color: colors.warning }]}>
-            ⚠ You are approaching your budget limit (80% or more planned).
+            You are approaching your budget limit (80% or more planned).
           </Text>
         )}
         {budget.status === 'at-limit' && (
@@ -84,11 +128,15 @@ export default function CartScreen() {
             Your completed purchases and cart use the full budget.
           </Text>
         )}
-        <Text style={ui.label}>Cart totals are forecasts. Only confirmed checkout moves them into actual spending.</Text>
+
       </Card>
       <View style={ui.row}>
         <SectionTitle>Products ({cart.length})</SectionTitle>
-        <Text style={styles.link} onPress={() => router.navigate('/scan')}>＋ Add item</Text>
+        <Pressable accessibilityRole="button" accessibilityLabel="Add another product"
+          onPress={() => router.navigate('/scan')} style={styles.addLink}>
+          <AppIcon name="plus" color={colors.primaryDeep} size={17} />
+          <Text style={styles.link}>Add item</Text>
+        </Pressable>
       </View>
       {cart.length === 0 ? (
         <Card><Text style={ui.subtitle}>Your cart is empty. Add a product manually to begin.</Text></Card>
@@ -104,33 +152,36 @@ export default function CartScreen() {
           </View>
           <View style={ui.row}>
             <Pressable accessibilityRole="button" accessibilityLabel={'Remove ' + item.name}
-              onPress={() => { void removeItem(item.id).catch((problem: unknown) =>
-                Alert.alert('Could not remove item', problem instanceof Error ? problem.message : 'Please retry.')); }}>
+              onPress={() => askRemove(item.id, item.name)} style={styles.removeButton}>
+              <AppIcon name="trash-2" size={17} color={colors.danger} />
               <Text style={styles.remove}>Remove</Text>
             </Pressable>
             <View style={styles.quantityControls}>
               <Pressable accessibilityRole="button" accessibilityLabel={'Decrease ' + item.name}
-                onPress={() => { void changeQuantity(item.id, -1).catch((problem: unknown) =>
-                  Alert.alert('Could not change quantity', problem instanceof Error ? problem.message : 'Please retry.')); }} style={styles.qtyButton}>
-                <Text style={styles.qtyText}>−</Text>
+                disabled={busy || checkingOut}
+                onPress={() => { void changeQuantity(item.id, -1).catch(errorMessage); }} style={styles.qtyButton}>
+                <AppIcon name="minus" color={colors.primaryDeep} size={19} />
               </Pressable>
               <Text style={styles.qtyNumber}>{item.quantity}</Text>
               <Pressable accessibilityRole="button" accessibilityLabel={'Increase ' + item.name}
-                onPress={() => { void changeQuantity(item.id, 1).catch((problem: unknown) =>
-                  Alert.alert('Could not change quantity', problem instanceof Error ? problem.message : 'Please retry.')); }} style={styles.qtyButton}>
-                <Text style={styles.qtyText}>＋</Text>
+                disabled={busy || checkingOut}
+                onPress={() => { void changeQuantity(item.id, 1).catch(errorMessage); }} style={styles.qtyButton}>
+                <AppIcon name="plus" color={colors.primaryDeep} size={19} />
               </Pressable>
             </View>
           </View>
         </Card>
       ))}
-      <PrimaryButton label="Confirm checkout" disabled={cart.length === 0 || busy || loading || Boolean(error)} onPress={confirmCheckout} />
-      <Text style={styles.note}>{cloudMode ? 'Purchases are saved securely to Supabase.' : 'Demo only: shopping data resets when the app restarts.'}</Text>
+      <PrimaryButton label={checkingOut ? 'Completing checkout…' : 'Confirm checkout'}
+        disabled={cart.length === 0 || busy || loading || checkingOut || Boolean(error)} onPress={confirmCheckout} />
+      <AppDialog value={dialog} onAction={runDialogAction} onDismiss={dismissDialog} />
     </Screen>
   );
 }
 
 const makeStyles = (colors: Palette) => StyleSheet.create({
+  addLink: { minHeight: 44, flexDirection: 'row', alignItems: 'center', gap: 5, paddingHorizontal: 4 },
+  removeButton: { minHeight: 44, flexDirection: 'row', alignItems: 'center', gap: 5, paddingRight: 8 },
   amount: { fontSize: 22, fontWeight: '900', color: colors.ink },
   remaining: { fontWeight: '800', color: colors.primaryDeep },
   warning: { fontSize: 13, color: colors.danger, fontWeight: '700' },
@@ -138,8 +189,8 @@ const makeStyles = (colors: Palette) => StyleSheet.create({
   productName: { color: colors.ink, fontWeight: '800', fontSize: 16 },
   productTotal: { color: colors.ink, fontWeight: '800', fontSize: 15 },
   remove: { color: colors.danger, fontSize: 13, fontWeight: '700', paddingVertical: 8 },
-  quantityControls: { flexDirection: 'row', alignItems: 'center', gap: 16 },
-  qtyButton: { backgroundColor: colors.surfaceMuted, borderRadius: 10, width: 38, height: 36, justifyContent: 'center', alignItems: 'center' },
+  quantityControls: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  qtyButton: { backgroundColor: colors.surfaceMuted, borderRadius: 12, width: 44, height: 44, justifyContent: 'center', alignItems: 'center' },
   qtyText: { color: colors.primaryDeep, fontWeight: '900', fontSize: 21 },
   qtyNumber: { color: colors.ink, fontWeight: '800', fontSize: 16, minWidth: 14, textAlign: 'center' },
   note: { color: colors.muted, textAlign: 'center', fontSize: 12, lineHeight: 18 },

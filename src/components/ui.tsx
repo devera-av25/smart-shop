@@ -6,9 +6,9 @@ import { type Palette } from '@/theme';
 
 function createUI(colors: Palette) {
   return StyleSheet.create({
-    kicker: { color: colors.primary, fontSize: 11, fontWeight: '800', letterSpacing: 2 },
-    title: { color: colors.ink, fontSize: 32, fontWeight: '900', letterSpacing: -1.1, lineHeight: 39 },
-    subtitle: { color: colors.muted, fontSize: 14, lineHeight: 22 },
+    kicker: { color: colors.primary, fontSize: 10, fontWeight: '800', letterSpacing: 1.3 },
+    title: { color: colors.ink, fontSize: 28, fontWeight: '900', letterSpacing: -0.8, lineHeight: 35 },
+    subtitle: { color: colors.muted, fontSize: 13, lineHeight: 19 },
     label: { color: colors.muted, fontSize: 13 },
     value: { color: colors.ink, fontWeight: '900', fontSize: 24 },
     row: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
@@ -107,13 +107,13 @@ export function ProgressBar({
 }
 
 const styles = StyleSheet.create({
-  content: { padding: 21, paddingTop: 20, paddingBottom: 48, gap: 18 },
+  content: { paddingHorizontal: 16, paddingTop: 14, paddingBottom: 32, gap: 12 },
   card: {
-    borderRadius: 24, padding: 19, borderWidth: 1, gap: 13,
+    borderRadius: 18, padding: 14, borderWidth: 1, gap: 10,
   },
-  sectionTitle: { fontSize: 19, fontWeight: '900', letterSpacing: -0.3 },
+  sectionTitle: { fontSize: 17, fontWeight: '900', letterSpacing: -0.25 },
   button: {
-    minHeight: 52, borderRadius: 17, alignItems: 'center', justifyContent: 'center',
+    minHeight: 48, borderRadius: 14, alignItems: 'center', justifyContent: 'center',
     paddingHorizontal: 16,
   },
   buttonText: { fontSize: 15, fontWeight: '900', letterSpacing: 0.1 },
