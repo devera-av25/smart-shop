@@ -111,10 +111,12 @@
 - [x] **Phase B Android acceptance confirmed by user:** icon rendering in Expo Go, light/dark themes, expandable History, compact layouts, checkout/remove/sign-out dialogs, and regression test cases passed
 
 ### P1 — Genuine interactive Insights
-- [ ] Redesign Insights as a dashboard (at-a-glance total, period change, spending trend chart, categories share, top purchases/products)
-- [ ] Add period filters (e.g., 7d, 30d, 90d, All), category selection, and drill-down into matching real purchase data
-- [ ] Use completed purchases only for actual spending; keep cart projection clearly separate and maintain precise centavo arithmetic
-- [ ] Provide meaningful empty/low-data states; preserve performance on long histories and compact screens
+- [x] Build interactive Insights with period spending, trip count, prior-period change, tap-to-filter trend bars, category shares and most-bought products (Android QA pending)
+- [x] Add 7D / 30D / 90D / All filters, category/time selection and a detailed purchased-product sheet (Android QA pending)
+- [x] Derive all Insights from completed, user-scoped purchase snapshots only; integer-centavo totals and variant-safe product grouping covered by tests
+- [x] Show truthful no-history and no-comparison states, compact top-three sections, and sheet-based expansion (Android QA pending)
+
+- [ ] **Phase C Android acceptance:** chart bar/category filtering, 7/30/90/All totals, prior comparison, expanded receipts, empty states, light/dark, account switching
 
 ### Cross-screen Android acceptance
 - [ ] Check Home / Add / Cart / History / Insights and settings on small/large devices, light/dark mode and larger text
