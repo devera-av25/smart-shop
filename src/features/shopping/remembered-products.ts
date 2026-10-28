@@ -38,8 +38,17 @@ export function getRecentProducts(
   for (const purchase of ordered) {
     for (const item of purchase.items) {
       const key = normalizeItemName(item.name);
-      if (!key || seen.has(key) || !Number.isSafeInteger(item.unitPriceMinor) ||
+      if (!key || !Number.isSafeInteger(item.unitPriceMinor) ||
           item.unitPriceMinor <= 0) continue;
+      if (seen.has(key)) {
+        // Keep the latest paid price, but recover a valid older photo when
+        // the newest purchase happened to have no image.
+        const existing = result.find((entry) => entry.key === key);
+        if (existing && !existing.imagePath && existing.category === item.category && item.imagePath) {
+          existing.imagePath = item.imagePath;
+        }
+        continue;
+      }
       seen.add(key);
       result.push({
         key,
@@ -83,4 +92,27 @@ export function rememberedProductDraft(product: RememberedProduct): {
 } {
   // Price must be entered or explicitly confirmed at the shelf today.
   return { name: product.name, category: product.category, priceText: '' };
+}
+
+
+// Reject stale, cross-account, and different-item photo references before
+// adding to the active cart. The server also enforces owner-scoped RLS for
+// private object reads. A photo may be shared by multiple purchases safely.
+export function resolveOwnedHistoricalImagePath(
+  ownerId: string,
+  productName: string,
+  imagePath: string,
+  purchases: readonly HistoricalPurchase[],
+): string {
+  const normalized = normalizeItemName(productName);
+  if (!ownerId || !normalized || !imagePath.startsWith(ownerId + '/')) {
+    throw new Error('Previous photo is unavailable for this account. Choose another photo.');
+  }
+  const isFromPurchase = purchases.some((purchase) =>
+    purchase.items.some((item) =>
+      item.imagePath === imagePath && normalizeItemName(item.name) === normalized));
+  if (!isFromPurchase) {
+    throw new Error('Previous photo is no longer associated with this product. Choose another photo.');
+  }
+  return imagePath;
 }

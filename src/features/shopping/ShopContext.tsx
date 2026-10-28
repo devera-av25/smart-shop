@@ -2,6 +2,7 @@ import { createContext, useCallback, useContext, useEffect, useRef, useState, ty
 import { useAuth } from '@/features/auth/AuthContext';
 import { supabase, supabaseConfigured } from '@/lib/supabase';
 import { totalItemsMinor } from './calculations';
+import { resolveOwnedHistoricalImagePath } from './remembered-products';
 import { decode } from 'base64-arraybuffer';
 
 export type CartItem = {
@@ -37,7 +38,7 @@ type PurchaseRow = {
   total_minor: number;
   purchase_items: CartRow[];
 };
-type ItemDraft = Pick<CartItem, 'name' | 'category' | 'unitPriceMinor'> & { photo?: PhotoDraft | null };
+type ItemDraft = Pick<CartItem, 'name' | 'category' | 'unitPriceMinor'> & { photo?: PhotoDraft | null; reusedImagePath?: string | null };
 
 type ShopState = {
   cloudMode: boolean;
@@ -188,10 +189,11 @@ export function ShopProvider({ children }: { children: ReactNode }) {
   }
 
   async function addItem(value: ItemDraft): Promise<void> {
-    const { photo, ...draft } = value;
+    const { photo, reusedImagePath, ...draft } = value;
     if (!supabaseConfigured) {
       setCart((previous) => [...previous, {
         ...draft, quantity: 1, id: nextId(), localUri: photo?.uri ?? null,
+        imagePath: !photo ? reusedImagePath ?? null : null,
       }]);
       return;
     }
@@ -199,13 +201,22 @@ export function ShopProvider({ children }: { children: ReactNode }) {
     if (!client || !userId || !tripId) throw new Error('Shopping session is not ready');
 
     await write(async () => {
+      // Only allow reusing a photo belonging to this account's completed
+      // purchases for the same sellable product. The old object stays private.
       let imagePath: string | null = null;
+      let uploadedImagePath: string | null = null;
+      if (!photo && reusedImagePath) {
+        imagePath = resolveOwnedHistoricalImagePath(
+          userId, draft.name, reusedImagePath, visiblePurchases,
+        );
+      }
       if (photo) {
         if (photo.base64.length * 0.75 > 5 * 1024 * 1024) {
           throw new Error('The photo exceeds 5 MB. Try taking another photo.');
         }
         // A new randomized path avoids overwriting previous purchases or users' photos.
         imagePath = userId + '/' + nextId() + '.jpg';
+        uploadedImagePath = imagePath;
         const result = await client.storage.from('product-photos').upload(
           imagePath, decode(photo.base64), { contentType: 'image/jpeg', upsert: false },
         );
@@ -218,8 +229,10 @@ export function ShopProvider({ children }: { children: ReactNode }) {
       });
       if (mutationError) {
         // Best-effort cleanup if upload worked but row insertion failed.
-        if (imagePath) {
-          await client.storage.from('product-photos').remove([imagePath]).catch(() => {});
+        // An existing historical image may also be referenced by prior purchase
+        // snapshots. Delete only a newly uploaded photo, never the reused one.
+        if (uploadedImagePath) {
+          await client.storage.from('product-photos').remove([uploadedImagePath]).catch(() => {});
         }
         throw mutationError;
       }
