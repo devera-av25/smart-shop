@@ -58,6 +58,7 @@ export default function AddProductScreen() {
   const [dialog, setDialog] = useState<DialogConfig | null>(null);
   const savingRef = useRef(false);
   const scanningRef = useRef(false);
+  const pendingRecognition = useRef<{ selected: PhotoDraft; version: number } | null>(null);
   const preparationRef = useRef(false);
   const scanVersion = useRef(0);
   const edited = useRef({ name: false, category: false, price: false });
@@ -73,6 +74,7 @@ export default function AddProductScreen() {
 
   function resetDraft() {
     ++scanVersion.current;
+    pendingRecognition.current = null;
     setPhoto(null);
     setPreviousImage(null);
     setName('');
@@ -89,6 +91,7 @@ export default function AddProductScreen() {
   // Clear both image and editable draft immediately when the signed-in owner changes.
   useEffect(() => {
     ++scanVersion.current;
+    pendingRecognition.current = null;
     setWizardOpen(false);
     setAllRecentOpen(false);
     setImageExpanded(false);
@@ -153,8 +156,11 @@ export default function AddProductScreen() {
   async function recognize(selected: PhotoDraft, version: number) {
     // No duplicate provider calls, including after a dismissed/abandoned request.
     if (scanningRef.current) {
-      setScanning(false);
-      setScanFailed(true);
+      // A canceled photo request may still be completing. Queue the newest
+      // deliberate selection rather than issuing simultaneous paid scans.
+      pendingRecognition.current = { selected, version };
+      setScanning(true);
+      setScanFailed(false);
       return;
     }
     scanningRef.current = true;
@@ -176,6 +182,11 @@ export default function AddProductScreen() {
     } finally {
       scanningRef.current = false;
       if (scanVersion.current === version) setScanning(false);
+      const queued = pendingRecognition.current;
+      pendingRecognition.current = null;
+      if (queued && scanVersion.current === queued.version) {
+        void recognize(queued.selected, queued.version);
+      }
     }
   }
 
@@ -265,6 +276,7 @@ export default function AddProductScreen() {
   function removePhoto() {
     if (savingRef.current) return;
     ++scanVersion.current;
+    pendingRecognition.current = null;
     setPhoto(null);
     setPreviousImage(null);
     setScanning(false);
@@ -288,6 +300,7 @@ export default function AddProductScreen() {
   function applyRecent(product: RememberedProduct) {
     if (savingRef.current || preparing || busy) return;
     ++scanVersion.current;
+    pendingRecognition.current = null;
     const draft = rememberedProductDraft(product);
     edited.current = { name: true, price: false, category: true };
     setPhoto(null);
