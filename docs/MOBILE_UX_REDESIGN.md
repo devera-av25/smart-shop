@@ -51,11 +51,12 @@ The wizard should feel like one continuous surface with state changes, not a mul
 
 ```
 [ x ]  Add product                       [1 of 2]
-[ Compact product photo with centered circular spinner while processing ]
-[ On completion, show the editable review directly — no success banner ]
- Product name       [ editable ]
- Current shelf price[ editable ]
- Category           [ choose ]
+[ Product photo 96–112dp ] [ Expand ] [ Change ]
+[ Overlay spinner ON photo only while recognizing ]
+[ Keep the SAME photo visible after processing ]
+ Product name        [ editable ]
+ Current shelf price [ editable ]
+ Category            [ choose ]
  [ Budget impact: ₱ ... if added ]
  [ Add & scan next ]     [ Cancel ]
 ```
@@ -64,15 +65,30 @@ The wizard should feel like one continuous surface with state changes, not a mul
 
 ### P0 — Minimal scan loading and result presentation (explicit user direction)
 
-- **While processing:** center a smooth theme-colored circular indeterminate spinner (`ActivityIndicator`, not an invented percentage) in the small photo preview or wizard content. Keep the surrounding layout stable, with no large status panels, bouncing cards, multiple progress messages, or technical provider branding.
-- **On success:** automatically replace the spinner with the concise editable form and detected values. No visible banners such as "DeepSeek is reading your photo", "AI suggestions ready", confidence scores, raw detection diagnostics, or per-field "detected/not detected" chatter. Do not require another tap just to proceed to review.
+- **While processing:** display the **actual captured/gallery photo** immediately in a compact preview. Dim it gently and overlay a smooth, theme-colored circular indeterminate spinner (`ActivityIndicator`, not an invented percentage) **on the image itself**. Do not replace the product image with a black/blank loading screen. Keep the preview dimensions stable, with no large status panels, bouncing cards, multiple progress messages, or technical provider branding.
+- **On success:** remove only the spinner, **not the photo**. Keep the same image persistently visible in a small preview alongside/above the concise editable form and detected values. No visible banners such as "DeepSeek is reading your photo", "AI suggestions ready", confidence scores, raw detection diagnostics, or per-field "detected/not detected" chatter. Do not require another tap just to proceed to review.
 - **On uncertainty:** preserve the photo and show fields requiring a shopper's input; a brief contextual hint such as "Check the price" is permitted only when actually useful, not a generic success notification. The shopper must still confirm the current shelf price before saving.
 - **On failure/timeout:** stop the spinner and show a compact, friendly action ("Couldn't read this photo" with "Enter manually" and optional "Try again"), without exposing internal exception details. A retry must be an explicit action with an honest note when it consumes an additional scan attempt; do not silently retry and incur extra provider charges.
 - **On save:** use a concise loading state in the primary button and then return to the Add launchpad with quiet confirmation; avoid competing spinners or duplicate-save taps.
 - **Accessibility:** expose an accessible processing state ("Reading product details") and announce completion/error for screen readers; don't rely solely on animation to communicate state. Respect reduced-motion settings and dark/light contrast. If the network stalls, keep manual entry accessible.
 - **Performance:** use the existing single recognition request and response path; the spinner is presentation only, not an extra analysis step. Keep preview dimensions fixed so the wizard doesn't jump when results arrive.
 
-**Acceptance:** scanning a photo shows only a centered circular loading indicator, then prefilled editable fields; the normal visual experience shows no technical AI status or diagnostic paragraphs. Errors have actionable choices; no unnecessary screen changes, extra scans, or scrolling are introduced.
+### P0 — Persistent product image in the wizard (October 28 UI feedback)
+
+The source product photo should be the visual anchor of the entire photo-to-cart process, not a disposable processing placeholder:
+
+- **Immediately after Camera/Gallery:** show the actual product photo in a rounded, compact **96–112dp thumbnail/preview**. During recognition, show a circular spinner overlay centered on the *same* photo. No black/empty background, no separate progress card.
+- **On review:** spinner disappears; the photo **remains in place**, next to a concise title or above the fields. The full-width product-name and price inputs still have enough room for comfortable editing on small phones.
+- **On interaction:** tap the thumbnail to inspect it larger with a close action, without leaving the wizard. Provide a small, accessible **Change photo** action (Camera/Gallery) and **Remove photo** action. Avoid occupying a permanent 220–240dp photo stage.
+- **On manual entry:** show a small placeholder/no-photo control without an analysis spinner. For **Buy again**, use the previously purchased user's own private thumbnail, allowing replacement/removal without reuploading.
+- **On error:** keep the actual photo visible and offer manual entry or an explicit retry. Retry may incur another scan attempt, but the image must not be discarded. On failed save, preserve photo and draft. On successful Add & scan next, clear this photo for the next product.
+- **Image integrity:** use a proportional `cover` crop only inside the small tile, with a full-image `contain` preview upon tap. No stretching, fake thumbnail, or substitution of a stock image. Use the same selected image reference as the item saved to private Storage.
+- **Accessibility:** give the preview an appropriate product-photo label, with separate accessible expand/replace/remove controls. Maintain at least 44dp touch targets; support dark/light themes and normal/large text.
+- **Responsive layout:** keep a stable header area and a sticky primary save action where needed. On small screens prefer a horizontal 96dp photo tile with compact controls, not a tall separate hero card. Avoid stealing height from name, price, category and budget information.
+
+**Acceptance:** user captures/selects photo → that actual photo is visible immediately with a spinner over it → spinner vanishes while photo remains → user can enlarge, replace or remove photo → the same photo is present in Cart and History after save/checkout. No forced navigation, extra recognition call or mandatory scroll from merely previewing.
+
+**Acceptance:** the normal visual experience shows a circular loading indicator **over the real product photo**, then prefilled editable fields with the *same photo still visible*. No technical AI status or diagnostic paragraphs. Errors have actionable choices; no unnecessary screen changes, extra scans, or scrolling are introduced.
 
 **Edge cases:** Android hardware Back, keyboard avoiding the action button, accidental closing with unsaved edits, selecting a different photo, quick double taps, stale AI callbacks, denied camera, invalid price, upload retries, no connectivity, duplicate dialog, and over-budget warning. Keep draft intact after save failure. Do not add billable scans to merely open/close or change wizard steps.
 
