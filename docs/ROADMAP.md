@@ -78,11 +78,11 @@
 - [x] User-confirmed Android acceptance: Buy again, name suggestions, explicit historical-price confirmation, repeated shopping and account-safe behavior work as expected
 
 ### Priority 4 — Real-time budget guidance
-- [x] Show live projected cart spending and budget remaining after adding each item (Android QA pending)
+- [x] Show live projected cart spending and budget remaining after adding each item (Android QA passed)
 - [x] Warn near 80%, at the limit and over budget; never block adding or checkout
 - [x] Separate planned cart estimates from completed purchases on Add, Cart and Home
 - [x] Automated centavo tests for forecast, preview, limits, quantity edits and checkout
-- [ ] Android acceptance: draft preview, warnings, quantity updates and completed checkout
+- [x] Android acceptance reported: draft preview, budget warnings, quantity updates and completed checkout all worked as expected
 
 ## Milestone 4 — Release readiness
 - [ ] Android and iOS physical testing
