@@ -644,8 +644,11 @@ export default function AddProductScreen() {
                 <Text style={styles.fieldLabel}>Product name</Text>
                 <TextInput accessibilityLabel="Product name" value={name}
                   onChangeText={onNameChanged} placeholder="e.g. Fresh milk 1L"
-                  placeholderTextColor={colors.placeholder} style={styles.fieldInput}
-                  editable={!saving} maxLength={100} returnKeyType="next" />
+                  placeholderTextColor={colors.placeholder}
+                  style={[styles.fieldInput, styles.productNameInput]}
+                  multiline numberOfLines={2} textAlignVertical="top"
+                  editable={!saving} maxLength={100} returnKeyType="done"
+                  submitBehavior="blurAndSubmit" />
               </View>
               {historySuggestions.length > 0 && name.trim().length >= 2 && !exactHistoryMatch && (
                 <View style={[styles.suggestions, { backgroundColor: colors.surface, borderColor: colors.border }]}>
@@ -839,6 +842,9 @@ const makeStyles = (colors: Palette) => StyleSheet.create({
   fieldInput: { backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.border,
     borderRadius: 13, paddingHorizontal: 13, paddingVertical: 10,
     fontSize: 16, minHeight: 48, color: colors.ink },
+  // Long recognized product names must remain readable rather than starting
+  // mid-word in a horizontally scrolled single-line TextInput.
+  productNameInput: { minHeight: 66, maxHeight: 102, lineHeight: 22 },
   categoryRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 7 },
   categoryChip: { borderWidth: 1, borderRadius: 24, paddingHorizontal: 12, minHeight: 42,
     alignItems: 'center', justifyContent: 'center' },
