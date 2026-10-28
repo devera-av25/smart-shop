@@ -242,7 +242,7 @@ export default function InsightsScreen() {
                 </View>
                 <View style={[styles.track, { backgroundColor: colors.track }]}>
                   <View style={[styles.fill, {
-                    width: (category.share * 100) + '%' ,
+                    width: ((category.share * 100) + '%') as `${number}%`,
                     backgroundColor: selectedCategory === category.name ? colors.accent : colors.primary,
                   }]} />
                 </View>
