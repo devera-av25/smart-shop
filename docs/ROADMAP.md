@@ -76,6 +76,9 @@
 - [x] Use existing per-user Supabase RLS purchase snapshots; hide previous account cart and history immediately on session change
 
 - [x] User-confirmed Android acceptance: Buy again, name suggestions, explicit historical-price confirmation, repeated shopping and account-safe behavior work as expected
+- [x] Implement reuse of last valid private product thumbnail for Buy again without reuploading, including fallback from older purchase photos (Android QA pending)
+- [x] Guard reused photo against other accounts, different product names, and accidental deletion during failed saves
+- [ ] Android acceptance: reused photo appears on Add, Cart and History; changing product/photo clears old association; no additional AI scan
 
 ### Priority 4 — Real-time budget guidance
 - [x] Show live projected cart spending and budget remaining after adding each item (Android QA passed)
