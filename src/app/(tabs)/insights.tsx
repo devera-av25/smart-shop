@@ -37,8 +37,9 @@ export default function InsightsScreen() {
   const [showMoreCheckouts, setShowMoreCheckouts] = useState(false);
   const [expandedCheckout, setExpandedCheckout] = useState<string | null>(null);
 
-  const selectedTripId = scope === 'all' ? null
-    : scope === 'current' ? activeTrip?.id ?? null
+  const effectiveScope = scope === 'current' && !activeTrip ? 'all' : scope;
+  const selectedTripId = effectiveScope === 'all' ? null
+    : effectiveScope === 'current' ? activeTrip?.id ?? null
     : trips.some((trip) => trip.id === scope) ? scope : null;
   const selectedTrip = trips.find((trip) => trip.id === selectedTripId) ?? null;
   const scopeLabel = selectedTrip?.name || (selectedTrip ? 'Unnamed trip' : 'All trips');
@@ -58,7 +59,7 @@ export default function InsightsScreen() {
   const visibleCheckouts = report.recentCheckouts.slice(0, showMoreCheckouts ? 10 : 3);
 
   function switchScope(next: string) {
-    setScope(next);
+    setScope(next === activeTrip?.id ? 'current' : next);
     setCategory(null);
     setShowMoreProducts(false);
     setShowMoreCheckouts(false);
@@ -98,10 +99,10 @@ export default function InsightsScreen() {
       <View style={styles.filterSection}>
         <Text style={styles.tinyHeading}>VIEW SPENDING FOR</Text>
         <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chips}>
-          <Pressable accessibilityRole="button" accessibilityState={{ selected: scope === 'all' }}
+          <Pressable accessibilityRole="button" accessibilityState={{ selected: effectiveScope === 'all' }}
             onPress={() => switchScope('all')}
-            style={[styles.chip, scope === 'all' && styles.chipSelected]}>
-            <Text style={[styles.chipText, scope === 'all' && styles.chipSelectedText]}>All trips</Text>
+            style={[styles.chip, effectiveScope === 'all' && styles.chipSelected]}>
+            <Text style={[styles.chipText, effectiveScope === 'all' && styles.chipSelectedText]}>All trips</Text>
           </Pressable>
           {activeTrip && <Pressable accessibilityRole="button"
             accessibilityState={{ selected: scope === 'current' }}
