@@ -2,7 +2,7 @@ import { useRef, useState } from 'react';
 import { router } from 'expo-router';
 import * as ImagePicker from 'expo-image-picker';
 import { ImageManipulator, SaveFormat } from 'expo-image-manipulator';
-import { Alert, Image, Keyboard, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Alert, Image, Keyboard, Pressable, StyleSheet, Text, TextInput, View, type ScrollViewInstance } from 'react-native';
 import { Card, PrimaryButton, Screen, SectionTitle, useUI } from '@/components/ui';
 import { ProductPhoto } from '@/components/ProductPhoto';
 import { formatPhp, parsePhpToMinor, remainingMinor } from '@/features/shopping/calculations';
@@ -27,7 +27,7 @@ export default function AddProductScreen() {
   const [preparing, setPreparing] = useState(false);
   const [saving, setSaving] = useState(false);
   const savingRef = useRef(false);
-  const screenRef = useRef<ScrollView>(null); // Prevent two rapid taps from creating duplicate cart entries.
+  const screenRef = useRef<ScrollViewInstance>(null); // Prevent two rapid taps from creating duplicate cart entries.
   const [savedNotice, setSavedNotice] = useState<string | null>(null);
   const [scanning, setScanning] = useState(false);
   const [scanMessage, setScanMessage] = useState<string | null>(null);
