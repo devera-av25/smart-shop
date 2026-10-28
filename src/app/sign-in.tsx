@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Redirect } from 'expo-router';
-import { ActivityIndicator, Alert, Text, TextInput, View } from 'react-native';
+import { ActivityIndicator, Text, TextInput, View } from 'react-native';
 import { BrandMark, Card, PrimaryButton, Screen, useUI } from '@/components/ui';
 import { useAuth } from '@/features/auth/AuthContext';
 import { useAppTheme } from '@/theme-provider';
@@ -13,6 +13,7 @@ export default function SignInScreen() {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [pending, setPending] = useState(false);
+  const [feedback, setFeedback] = useState<string | null>(null);
 
   if (!configured || (ready && session)) return <Redirect href="/(tabs)" />;
   if (!ready) return <Screen><ActivityIndicator color={colors.primary} /></Screen>;
@@ -20,20 +21,20 @@ export default function SignInScreen() {
   async function submit() {
     if (pending) return;
     if (!email.includes('@') || password.length < 6) {
-      Alert.alert('Check your details', 'Enter a valid email and password of at least six characters.');
+      setFeedback('Enter a valid email and a password with at least six characters.');
       return;
     }
+    setFeedback(null);
     setPending(true);
     try {
       if (register) {
         const requiresEmail = await signUp(email.trim(), password);
-        if (requiresEmail) Alert.alert('Check your email', 'Follow the email confirmation link, then sign in.');
+        if (requiresEmail) setFeedback('Check your email for a confirmation link, then sign in.');
       } else {
         await signIn(email.trim(), password);
       }
     } catch (error) {
-      Alert.alert(register ? 'Sign-up failed' : 'Sign-in failed',
-        error instanceof Error ? error.message : 'Please try again.');
+      setFeedback(error instanceof Error ? error.message : 'Could not continue. Please try again.');
     } finally {
       setPending(false);
     }
@@ -41,7 +42,7 @@ export default function SignInScreen() {
 
   return (
     <Screen>
-      <View style={{ alignItems: 'center', paddingTop: 35, gap: 13 }}>
+      <View style={{ alignItems: 'center', paddingTop: 14, gap: 9 }}>
         <BrandMark />
         <Text style={ui.kicker}>SMART SHOP</Text>
         <Text style={[ui.title, { textAlign: 'center' }]}>
@@ -60,14 +61,15 @@ export default function SignInScreen() {
         <TextInput accessibilityLabel="Password" secureTextEntry value={password}
           onChangeText={setPassword} autoComplete={register ? 'new-password' : 'current-password'}
           placeholder="At least 6 characters" placeholderTextColor={colors.placeholder} style={ui.input} />
+        {feedback && <Text accessibilityRole="alert" style={{ color: colors.primaryDeep, fontSize: 13 }}>{feedback}</Text>}
         {pending && <ActivityIndicator color={colors.primary} />}
         <PrimaryButton label={register ? 'Create account' : 'Sign in'}
           disabled={pending} onPress={() => { void submit(); }} />
         <PrimaryButton label={register ? 'Already have an account? Sign in' : 'New here? Create account'}
-          secondary disabled={pending} onPress={() => setRegister((prev) => !prev)} />
+          secondary disabled={pending} onPress={() => { setFeedback(null); setRegister((prev) => !prev); }} />
       </Card>
       <Text style={[ui.subtitle, { textAlign: 'center', fontSize: 12 }]}>
-        This project uses Supabase Email authentication. Your shopping data is private to your account.
+        Your shopping data is private to your account.
       </Text>
     </Screen>
   );
