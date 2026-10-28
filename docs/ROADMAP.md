@@ -70,12 +70,12 @@
 - [x] Android acceptance confirmed by user: same-price quantity increase, different-price separate item, multipack distinction, and the remaining test scenarios passed
 
 ### Priority 3 — Reuse previously recognized products
-- [x] Present recently purchased product names, variants/packaging and categories from account-owned purchase snapshots (Android QA pending)
+- [x] Present recently purchased product names, variants/packaging and categories from account-owned purchase snapshots (Android QA passed)
 - [x] Offer exact-name offline category recall plus selectable partial-name suggestions; no automated visual photo matching or forced reuse
 - [x] Show last paid unit price as history only, leave today's unit price blank on reuse, require explicit shelf-price confirmation before copying it
 - [x] Use existing per-user Supabase RLS purchase snapshots; hide previous account cart and history immediately on session change
 
-- [ ] Verify Buy again, exact/partial-name suggestions, past price confirmation, different size variants and sign-in switching in Expo Go
+- [x] User-confirmed Android acceptance: Buy again, name suggestions, explicit historical-price confirmation, repeated shopping and account-safe behavior work as expected
 
 ### Priority 4 — Real-time budget guidance
 - [ ] Update projected spending and remaining overall budget after each item
