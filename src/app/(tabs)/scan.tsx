@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { router } from 'expo-router';
 import * as ImagePicker from 'expo-image-picker';
 import { ImageManipulator, SaveFormat } from 'expo-image-manipulator';
@@ -9,7 +9,8 @@ import { formatPhp, parsePhpToMinor } from '@/features/shopping/calculations';
 import { getBudgetGuidance } from '@/features/shopping/budget-guidance';
 import { analyzeProductPhoto, type ScanSuggestion } from '@/features/shopping/analyze-product';
 import { SHOP_CATEGORIES, suggestCategory } from '@/features/shopping/category-suggestions';
-import { findCartDuplicate } from '@/features/shopping/cart-duplicates';
+import { findCartDuplicate, normalizeItemName } from '@/features/shopping/cart-duplicates';
+import { useAuth } from '@/features/auth/AuthContext';
 import {
   getRecentProducts, findExactRecentProduct, searchRecentProducts,
   rememberedProductDraft, type RememberedProduct,
@@ -23,6 +24,8 @@ const categories = SHOP_CATEGORIES;
 export default function AddProductScreen() {
   const ui = useUI();
   const { colors } = useAppTheme();
+  const { session } = useAuth();
+  const userId = session?.user.id ?? null;
   const styles = makeStyles(colors);
   const { addItem, changeQuantity, cart, purchases, budgetMinor, spentMinor, estimatedMinor, loading, busy, error } = useShop();
   // ShopContext already restricts these purchase snapshots to the signed-in account.
@@ -35,6 +38,11 @@ export default function AddProductScreen() {
   const draftBudget = getBudgetGuidance(budgetMinor, spentMinor, estimatedMinor, draftMinor);
   const [category, setCategory] = useState('Groceries');
   const [photo, setPhoto] = useState<PhotoDraft | null>(null);
+  const [reusedImage, setReusedImage] = useState<{ key: string; path: string; ownerId: string } | null>(null);
+  // A historical photo is valid only for the account and exact sellable
+  // product selected. Editing the product name invalidates the association.
+  const reusedImagePath = reusedImage && reusedImage.ownerId === userId &&
+    normalizeItemName(name) === reusedImage.key && !photo ? reusedImage.path : null;
   const [preparing, setPreparing] = useState(false);
   const [saving, setSaving] = useState(false);
   const savingRef = useRef(false);
@@ -47,6 +55,20 @@ export default function AddProductScreen() {
   const scanVersion = useRef(0);
   const scanActive = useRef(false);
   const userEdited = useRef({ name: false, price: false, category: false });
+
+  // Do not leave another signed-in user's draft or cached thumbnail on screen.
+  useEffect(() => {
+    ++scanVersion.current;
+    setPhoto(null);
+    setReusedImage(null);
+    setName('');
+    setPrice('');
+    setCategory('Groceries');
+    setSuggestion(null);
+    setScanMessage(null);
+    setSavedNotice(null);
+    userEdited.current = { name: false, price: false, category: false };
+  }, [userId]);
   const exactHistoryMatch = findExactRecentProduct(rememberedProducts, name);
   const historySuggestions = useMemo(
     () => searchRecentProducts(rememberedProducts, name),
@@ -84,6 +106,9 @@ export default function AddProductScreen() {
     userEdited.current.name = true;
     setSavedNotice(null);
     setName(value);
+    if (reusedImage && normalizeItemName(value) !== reusedImage.key) {
+      setReusedImage(null);
+    }
     if (!userEdited.current.category) {
       // Reuse a prior category only when the complete product name matches.
       // Partial matches remain suggestions that the shopper must select.
@@ -98,7 +123,11 @@ export default function AddProductScreen() {
     const restored = rememberedProductDraft(item);
     ++scanVersion.current;
     userEdited.current = { name: true, price: false, category: true };
-    setPhoto(null); // Historical image previews are not automatically reattached.
+    setPhoto(null);
+    // Reuse the private historical image reference. No DeepSeek call or upload.
+    setReusedImage(item.imagePath && userId
+      ? { key: item.key, path: item.imagePath, ownerId: userId }
+      : null);
     setSuggestion(null);
     setScanMessage(null);
     setSavedNotice(null);
@@ -190,6 +219,7 @@ export default function AddProductScreen() {
       setCategory('Groceries');
       setSuggestion(null);
       setPhoto(selected);
+      setReusedImage(null); // Fresh photo replaces the previous thumbnail.
       // Recognition starts automatically; it never saves the item or purchases anything.
       void analyzePhoto(selected, version);
     } catch (problem) {
@@ -204,6 +234,7 @@ export default function AddProductScreen() {
     setName('');
     setPrice('');
     setPhoto(null);
+    setReusedImage(null);
     setSuggestion(null);
     setScanMessage(null);
     userEdited.current = { name: false, price: false, category: false };
@@ -237,7 +268,7 @@ export default function AddProductScreen() {
     // This prevents a double tap from opening two prompts or creating two entries.
     savingRef.current = true;
     setSaving(true);
-    const draft = { name: productName, category, unitPriceMinor, photo };
+    const draft = { name: productName, category, unitPriceMinor, photo, reusedImagePath };
 
     async function persist(existingId?: string) {
       try {
@@ -394,6 +425,11 @@ export default function AddProductScreen() {
           {photo ? (
             <Image source={{ uri: photo.uri }} style={styles.preview} resizeMode="contain"
               accessibilityLabel="Selected product photo preview" />
+          ) : reusedImagePath ? (
+            <View style={styles.reusedPhoto}>
+              <ProductPhoto imagePath={reusedImagePath} label={name} expandable={false} size={190} />
+              <Text style={ui.label}>Previous photo · reused securely after saving</Text>
+            </View>
           ) : (
             <View style={styles.emptyPhoto}>
               <ProductPhoto size={106} expandable={false} />
@@ -403,11 +439,12 @@ export default function AddProductScreen() {
           )}
         </View>
         <Text style={ui.label}>When DeepSeek recognition is enabled, selecting a photo automatically sends a compressed copy to DeepSeek's API. You can always add without a photo.</Text>
-        {photo && <Pressable accessibilityRole="button" accessibilityLabel="Remove selected photo"
+        {(photo || reusedImagePath) && <Pressable accessibilityRole="button" accessibilityLabel="Remove selected photo"
           disabled={scanning} onPress={() => {
             ++scanVersion.current;
             setSavedNotice(null);
             setPhoto(null);
+            setReusedImage(null);
             setSuggestion(null);
             setScanning(false);
             setScanMessage(null);
@@ -544,6 +581,7 @@ export default function AddProductScreen() {
 }
 
 const makeStyles = (colors: Palette) => StyleSheet.create({
+  reusedPhoto: { alignItems: 'center', justifyContent: 'center', padding: 12, gap: 10 },
   budgetPreview: { borderRadius: 14, borderWidth: 1, padding: 12, gap: 6 },
   recentRow: { flexDirection: 'row', alignItems: 'center', gap: 10, borderWidth: 1, borderRadius: 14, padding: 9 },
   historyHints: { borderWidth: 1, borderRadius: 14, paddingHorizontal: 12, paddingVertical: 7, gap: 2 },
