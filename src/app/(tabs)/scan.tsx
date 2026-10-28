@@ -816,7 +816,7 @@ const makeStyles = (colors: Palette) => StyleSheet.create({
   photoTile: { borderRadius: 15, overflow: 'hidden', backgroundColor: colors.surfaceMuted },
   photoPlaceholder: { flex: 1, justifyContent: 'center', alignItems: 'center', padding: 7 },
   placeholderText: { color: colors.muted, fontSize: 11, fontWeight: '700' },
-  photoSpinnerOverlay: { ...StyleSheet.absoluteFillObject, backgroundColor: '#06160C77',
+  photoSpinnerOverlay: { ...StyleSheet.absoluteFill, backgroundColor: '#06160C77',
     alignItems: 'center', justifyContent: 'center' },
   photoHeading: { fontWeight: '900', fontSize: 15 },
   photoButtons: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: 6 },
