@@ -87,7 +87,35 @@
 - [x] Automated centavo tests for forecast, preview, limits, quantity edits and checkout
 - [x] Android acceptance reported: draft preview, budget warnings, quantity updates and completed checkout all worked as expected
 
-## Milestone 4 — Release readiness
+## Milestone 4 — Mobile UX optimization (TOP PRIORITY)
+
+**Decision (October 28, 2026):** Move experience quality **ahead of release readiness**. The existing shopping workflows are functionally accepted, but the mobile UI has excessive vertical scrolling, internal technical copy, character/emoji icons, native system alerts, and limited analytical drill-down. Click-first navigation takes precedence over scroll-first layouts. Implementation plan and acceptance criteria: [Mobile UX redesign](MOBILE_UX_REDESIGN.md).
+
+### P0 — Fast Add flow and compact layouts
+- [ ] Redesign Add as a compact action-first screen (Camera, Gallery, Manual, Buy again); keep running cart/budget visible without a full-height form
+- [ ] Open a single accessible **product wizard modal** after capture or gallery selection: analyzing state → prefilled editable review → **Add & scan next**; don't force separate page transitions or additional paid AI requests
+- [ ] Keep next action visible; prefer taps and bottom-sheet/modal choices; avoid scrolling for core everyday actions on typical Android screens
+- [ ] Handle cancel, retries, failed uploads, camera permissions, keyboard, back button, existing draft, and multiple products without losing confirmed data
+- [ ] Remove user-facing implementation details (provider/service names, API keys, technical quota copy); keep transparency and privacy information in Settings / About / Scan info and show costs when relevant to a deliberate Retry action
+
+### P0 — Unified UI controls and confirmations
+- [ ] Replace system-default confirmations with a reusable, theme-aware **app dialog/bottom sheet** for duplicates, checkout, replace/discard, price confirmation and delete
+- [ ] Define primary/secondary/destructive actions, proper dismissal behavior, loading and error states, Android back, accessibility focus and screen reader labels
+- [ ] Replace tab/action character glyphs and emojis with one consistent vector icon set; consistent active/inactive states and ≥44dp touch targets
+- [ ] Establish spacing/typography/components: compact cards, consistent row density, tap-target sizes, safe areas and dark/light contrast
+
+### P1 — Genuine interactive Insights
+- [ ] Redesign Insights as a dashboard (at-a-glance total, period change, spending trend chart, categories share, top purchases/products)
+- [ ] Add period filters (e.g., 7d, 30d, 90d, All), category selection, and drill-down into matching real purchase data
+- [ ] Use completed purchases only for actual spending; keep cart projection clearly separate and maintain precise centavo arithmetic
+- [ ] Provide meaningful empty/low-data states; preserve performance on long histories and compact screens
+
+### Cross-screen Android acceptance
+- [ ] Check Home / Add / Cart / History / Insights and settings on small/large devices, light/dark mode and larger text
+- [ ] Verify core Add interactions require no mandatory scrolling in normal viewport; record tap path and photo-to-cart regression
+- [ ] Confirm product-image reuse, duplicate choice, shelf-price verification, budget forecast, checkout and RLS account isolation remain unchanged
+
+## Milestone 5 — Release readiness
 - [ ] Android and iOS physical testing
 - [ ] Accessibility and privacy/security review
 - [ ] EAS development/production builds and store release
