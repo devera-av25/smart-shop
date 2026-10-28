@@ -189,6 +189,18 @@ export default function AddProductScreen() {
       )}
       <Card>
         <SectionTitle>Product photo</SectionTitle>
+        <View style={styles.photoActions}>
+          <Pressable accessibilityRole="button" accessibilityLabel="Take product photo"
+            disabled={preparing || saving || scanning} onPress={() => { void pickImage('camera'); }}
+            style={styles.photoButton}>
+            <Text style={styles.photoButtonText}>📷  Camera</Text>
+          </Pressable>
+          <Pressable accessibilityRole="button" accessibilityLabel="Choose product photo from gallery"
+            disabled={preparing || saving || scanning} onPress={() => { void pickImage('gallery'); }}
+            style={styles.photoButton}>
+            <Text style={styles.photoButtonText}>▣  Gallery</Text>
+          </Pressable>
+        </View>
         <View style={styles.photoStage}>
           {photo ? (
             <Image source={{ uri: photo.uri }} style={styles.preview} resizeMode="contain"
@@ -202,18 +214,6 @@ export default function AddProductScreen() {
           )}
         </View>
         <Text style={ui.label}>When DeepSeek recognition is enabled, selecting a photo automatically sends a compressed copy to DeepSeek's API. You can always add without a photo.</Text>
-        <View style={styles.photoActions}>
-          <Pressable accessibilityRole="button" accessibilityLabel="Take product photo"
-            disabled={preparing || saving || scanning} onPress={() => { void pickImage('camera'); }}
-            style={styles.photoButton}>
-            <Text style={styles.photoButtonText}>📷  Camera</Text>
-          </Pressable>
-          <Pressable accessibilityRole="button" accessibilityLabel="Choose product photo from gallery"
-            disabled={preparing || saving || scanning} onPress={() => { void pickImage('gallery'); }}
-            style={styles.photoButton}>
-            <Text style={styles.photoButtonText}>▣  Gallery</Text>
-          </Pressable>
-        </View>
         {photo && <Pressable accessibilityRole="button" accessibilityLabel="Remove selected photo"
           disabled={scanning} onPress={() => {
             ++scanVersion.current;
