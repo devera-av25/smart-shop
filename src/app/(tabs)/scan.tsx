@@ -5,7 +5,8 @@ import { ImageManipulator, SaveFormat } from 'expo-image-manipulator';
 import { Alert, Image, Keyboard, Pressable, StyleSheet, Text, TextInput, View, type ScrollViewInstance } from 'react-native';
 import { Card, PrimaryButton, Screen, SectionTitle, useUI } from '@/components/ui';
 import { ProductPhoto } from '@/components/ProductPhoto';
-import { formatPhp, parsePhpToMinor, remainingMinor } from '@/features/shopping/calculations';
+import { formatPhp, parsePhpToMinor } from '@/features/shopping/calculations';
+import { getBudgetGuidance } from '@/features/shopping/budget-guidance';
 import { analyzeProductPhoto, type ScanSuggestion } from '@/features/shopping/analyze-product';
 import { SHOP_CATEGORIES, suggestCategory } from '@/features/shopping/category-suggestions';
 import { findCartDuplicate } from '@/features/shopping/cart-duplicates';
@@ -27,7 +28,9 @@ export default function AddProductScreen() {
   // ShopContext already restricts these purchase snapshots to the signed-in account.
   // No second API call or provider scan is made for the history suggestions.
   const rememberedProducts = useMemo(() => getRecentProducts(purchases), [purchases]);
-  const projectedRemaining = remainingMinor(budgetMinor, spentMinor, estimatedMinor);
+  const budget = getBudgetGuidance(budgetMinor, spentMinor, estimatedMinor);
+  const draftMinor = parsePhpToMinor(price);
+  const draftBudget = getBudgetGuidance(budgetMinor, spentMinor, estimatedMinor, draftMinor);
   const [name, setName] = useState('');
   const [price, setPrice] = useState('');
   const [category, setCategory] = useState('Groceries');
@@ -304,10 +307,28 @@ export default function AddProductScreen() {
       <View style={[styles.tripSummary, { backgroundColor: colors.surface, borderColor: colors.border }]}>
         <View style={{ flex: 1, gap: 4 }}>
           <Text style={ui.label}>CURRENT TRIP · {cart.length} {cart.length === 1 ? 'item' : 'items'}</Text>
-          <Text style={[styles.tripTotal, { color: colors.ink }]}>{formatPhp(estimatedMinor)} in cart</Text>
-          <Text style={{ color: projectedRemaining < 0 ? colors.danger : colors.muted, fontSize: 12 }}>
-            Projected remaining: {formatPhp(projectedRemaining)}
+          <Text style={[styles.tripTotal, { color: colors.ink }]}>{formatPhp(estimatedMinor)} planned in cart</Text>
+          <Text style={ui.label}>Completed purchases (actual): {formatPhp(spentMinor)}</Text>
+          <Text style={{ color: budget.status === 'over-budget' ? colors.danger : colors.muted, fontSize: 12, fontWeight: '700' }}>
+            {budget.hasBudget
+              ? 'Remaining after checkout: ' + formatPhp(budget.projectedRemainingMinor)
+              : 'Set an overall budget to track spending limits'}
           </Text>
+          {budget.status === 'over-budget' && (
+            <Text accessibilityRole="alert" style={{ color: colors.danger, fontSize: 12, fontWeight: '700' }}>
+              ⚠ Planned spending exceeds budget by {formatPhp(budget.overByMinor)}. You can still add products.
+            </Text>
+          )}
+          {budget.status === 'near-limit' && (
+            <Text style={{ color: colors.warning, fontSize: 12, fontWeight: '700' }}>
+              ⚠ Approaching budget limit (80% or more planned).
+            </Text>
+          )}
+          {budget.status === 'at-limit' && (
+            <Text style={{ color: colors.warning, fontSize: 12, fontWeight: '700' }}>
+              Your completed purchases and planned cart use the full budget.
+            </Text>
+          )}
         </View>
         <Pressable accessibilityRole="button" accessibilityLabel="View shopping cart"
           onPress={() => router.navigate('/cart')} style={[styles.cartLink, { backgroundColor: colors.surfaceMuted }]}>
@@ -449,6 +470,36 @@ export default function AddProductScreen() {
             setSavedNotice(null);
             setPrice(value);
           }} />
+        {draftBudget.previewRemainingMinor !== null && draftMinor !== null && draftMinor > 0 && (
+          <View style={[styles.budgetPreview, { backgroundColor: colors.surfaceMuted, borderColor: colors.border }]}>
+            <Text style={{ color: colors.primaryDeep, fontWeight: '800' }}>IF YOU ADD THIS ITEM · PREVIEW</Text>
+            <Text style={ui.label}>
+              This item: {formatPhp(draftMinor)} · Cart would become {formatPhp(estimatedMinor + draftMinor)}
+            </Text>
+            {draftBudget.hasBudget ? (
+              <Text style={{ color: draftBudget.previewStatus === 'over-budget' ? colors.danger : colors.ink, fontWeight: '800' }}>
+                Remaining after checkout: {formatPhp(draftBudget.previewRemainingMinor)}
+              </Text>
+            ) : (
+              <Text style={ui.label}>No overall budget set. Current cart and this item are estimates, not actual spending.</Text>
+            )}
+            {draftBudget.previewStatus === 'over-budget' && (
+              <Text accessibilityRole="alert" style={{ color: colors.danger, fontWeight: '700', fontSize: 12 }}>
+                ⚠ Adding this product would exceed your budget by {formatPhp(draftBudget.previewOverByMinor ?? 0)}. Saving is still allowed.
+              </Text>
+            )}
+            {draftBudget.previewStatus === 'near-limit' && (
+              <Text style={{ color: colors.warning, fontWeight: '700', fontSize: 12 }}>
+                ⚠ This item would bring projected spending to at least 80% of your budget.
+              </Text>
+            )}
+            {draftBudget.previewStatus === 'at-limit' && (
+              <Text style={{ color: colors.warning, fontWeight: '700', fontSize: 12 }}>
+                This item would use your remaining budget exactly.
+              </Text>
+            )}
+          </View>
+        )}
         {exactHistoryMatch && (
           <View style={[styles.historyReference, { borderColor: colors.border, backgroundColor: colors.surfaceMuted }]}>
             <Text style={{ color: colors.ink, fontWeight: '700' }}>
@@ -493,6 +544,7 @@ export default function AddProductScreen() {
 }
 
 const makeStyles = (colors: Palette) => StyleSheet.create({
+  budgetPreview: { borderRadius: 14, borderWidth: 1, padding: 12, gap: 6 },
   recentRow: { flexDirection: 'row', alignItems: 'center', gap: 10, borderWidth: 1, borderRadius: 14, padding: 9 },
   historyHints: { borderWidth: 1, borderRadius: 14, paddingHorizontal: 12, paddingVertical: 7, gap: 2 },
   historyReference: { borderWidth: 1, borderRadius: 14, padding: 12, gap: 5 },
