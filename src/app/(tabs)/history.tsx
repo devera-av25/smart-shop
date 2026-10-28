@@ -59,11 +59,17 @@ export default function HistoryScreen() {
                   <View style={[styles.item, { borderBottomColor: colors.border }]} key={item.id}>
                     <ProductPhoto imagePath={item.imagePath} localUri={item.localUri}
                       label={item.name} size={45} />
-                    <View style={{ flex: 1, gap: 3 }}>
+                    <View style={styles.itemDetails}>
                       <Text style={styles.itemName}>{item.name}</Text>
-                      <Text style={ui.label}>Qty {item.quantity} · {formatPhp(item.unitPriceMinor)} each</Text>
+                      <View style={styles.itemMeta}>
+                        <Text style={styles.itemQuantity}>
+                          Qty {item.quantity} · {formatPhp(item.unitPriceMinor)} each
+                        </Text>
+                        <Text style={styles.itemTotal}>
+                          {formatPhp(item.quantity * item.unitPriceMinor)}
+                        </Text>
+                      </View>
                     </View>
-                    <Text style={styles.itemTotal}>{formatPhp(item.quantity * item.unitPriceMinor)}</Text>
                   </View>
                 ))}
               </View>
@@ -82,8 +88,15 @@ const makeStyles = (colors: Palette) => StyleSheet.create({
   date: { color: colors.ink, fontSize: 15, fontWeight: '800' },
   total: { color: colors.primaryDeep, fontSize: 16, fontWeight: '900' },
   itemList: { marginTop: 12, borderTopWidth: 1, paddingTop: 7, gap: 2 },
-  item: { minHeight: 60, flexDirection: 'row', alignItems: 'center', gap: 10,
-    borderBottomWidth: StyleSheet.hairlineWidth, paddingVertical: 6 },
-  itemName: { color: colors.ink, fontSize: 13, fontWeight: '700' },
-  itemTotal: { color: colors.ink, fontSize: 13, fontWeight: '800' },
+  item: { minHeight: 60, flexDirection: 'row', alignItems: 'flex-start', gap: 10,
+    borderBottomWidth: StyleSheet.hairlineWidth, paddingVertical: 8 },
+  itemDetails: { flex: 1, minWidth: 0, gap: 4 },
+  itemName: { color: colors.ink, fontSize: 13, fontWeight: '700', lineHeight: 19 },
+  // Keep the amount below its potentially multi-line product name, matching
+  // the Insights purchase sheet. Narrow screens may wrap the meta row.
+  itemMeta: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center',
+    flexWrap: 'wrap', columnGap: 10, rowGap: 3 },
+  itemQuantity: { color: colors.muted, fontSize: 12, lineHeight: 18, flexShrink: 1 },
+  itemTotal: { color: colors.primaryDeep, fontSize: 13, fontWeight: '900',
+    lineHeight: 20, textAlign: 'right' },
 });

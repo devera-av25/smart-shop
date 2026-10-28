@@ -46,17 +46,17 @@ export default function HomeScreen() {
       </Card>}
       <View style={styles.hero}>
         <View style={styles.heroHeader}>
-          <Text style={styles.heroEyebrow}>YOUR BUDGET HEADROOM</Text>
+          <Text style={styles.heroEyebrow}>LEFT TO SPEND</Text>
           <View style={styles.statusPill}>
             <View style={[styles.statusDot, over && { backgroundColor: colors.danger }]} />
-            <Text style={styles.statusLabel}>{!budget.hasBudget ? 'SET BUDGET' : over ? 'OVER LIMIT' : 'ACTUAL ON TRACK'}</Text>
+            <Text style={styles.statusLabel}>{!budget.hasBudget ? 'SET BUDGET' : over ? 'OVER LIMIT' : 'ON BUDGET'}</Text>
           </View>
         </View>
         <Text style={styles.heroAmount} numberOfLines={1} adjustsFontSizeToFit>
           {budget.hasBudget ? formatPhp(actualRemaining) : '—'}
         </Text>
         <Text style={styles.heroHint}>
-          {budget.hasBudget ? 'Available after completed purchases only' : 'Set your overall budget to see spending headroom'}
+          {budget.hasBudget ? 'After completed checkouts' : 'Set your overall budget to see spending headroom'}
         </Text>
         <View style={styles.heroRule} />
         <ProgressBar fraction={budget.hasBudget ? percentageUsed(spentMinor, budgetMinor) / 100 : 0} danger={over} onHero />
@@ -90,31 +90,31 @@ export default function HomeScreen() {
         </View>
       </View>
 
-      {budget.status === 'over-budget' && (
-        <Pressable accessibilityRole="button" accessibilityLabel="Review budget warning in cart"
-          onPress={() => router.navigate('/cart')} style={[styles.budgetNotice, { borderColor: colors.danger }]}>
-          <Text style={{ color: colors.danger, fontWeight: '800' }}>
-            Your completed purchases and cart exceed the overall budget by {formatPhp(budget.overByMinor)}.
-          </Text>
-          <Text style={ui.label}>Cart is still planned spending. Review items before checkout</Text>
-        </Pressable>
-      )}
-      {(budget.status === 'near-limit' || budget.status === 'at-limit') && (
-        <Pressable accessibilityRole="button" accessibilityLabel="Review planned cart spending"
-          onPress={() => router.navigate('/cart')} style={[styles.budgetNotice, { borderColor: colors.border }]}>
-          <Text style={{ color: colors.warning, fontWeight: '800' }}>
-            {budget.status === 'at-limit'
-              ? 'Your completed purchases and planned cart use the full budget.'
-              : 'Planned spending is at least 80% of your overall budget.'}
-          </Text>
-          <Text style={ui.label}>Your cart is an estimate until checkout. Review cart</Text>
+      {(budget.status === 'over-budget' || budget.status === 'near-limit' ||
+        budget.status === 'at-limit') && (
+        <Pressable accessibilityRole="button" accessibilityLabel="Review budget status and cart"
+          onPress={() => router.navigate('/cart')} style={styles.budgetNotice}>
+          <AppIcon name="alert-circle" color={
+            budget.status === 'over-budget' ? colors.danger : colors.warning
+          } size={19} />
+          <View style={{ flex: 1 }}>
+            <Text style={[styles.budgetWarningText, {
+              color: budget.status === 'over-budget' ? colors.danger : colors.warning,
+            }]}>
+              {budget.status === 'over-budget'
+                ? formatPhp(budget.overByMinor) + ' over your limit'
+                : budget.status === 'at-limit' ? 'Your budget is fully planned' : 'Close to your budget limit'}
+            </Text>
+            <Text style={ui.label}>Cart totals are estimates · Review cart</Text>
+          </View>
+          <AppIcon name="chevron-right" color={colors.primaryDeep} size={18} />
         </Pressable>
       )}
       <View style={styles.actionPanel}>
         <View style={{ flex: 1, gap: 6 }}>
-          <Text style={styles.actionTag}>THE SMART MOVE</Text>
-          <Text style={styles.actionTitle}>Add it. Count it. Own it.</Text>
-          <Text style={styles.actionDescription}>See the impact before you pay.</Text>
+          <Text style={styles.actionTag}>SHOPPING MADE SIMPLE</Text>
+          <Text style={styles.actionTitle}>{cart.length ? 'Add another find' : 'Start with your first item'}</Text>
+          <Text style={styles.actionDescription}>Camera · Gallery · Manual</Text>
         </View>
         <Pressable accessibilityRole="button" accessibilityLabel="Add a product"
           style={styles.actionButton} onPress={() => router.navigate('/scan')}>
@@ -157,13 +157,15 @@ export default function HomeScreen() {
         </Card>
       ))}
 
-      <Text style={styles.footer}>Your recent checkouts appear here. See History for more details.</Text>
+ 
     </Screen>
   );
 }
 
 const makeStyles = (colors: Palette) => StyleSheet.create({
-  budgetNotice: { padding: 14, gap: 5, borderWidth: 1, borderRadius: 17, backgroundColor: colors.surface },
+  budgetNotice: { padding: 11, gap: 10, flexDirection: 'row', alignItems: 'center',
+    borderWidth: 1, borderRadius: 14, borderColor: colors.border, backgroundColor: colors.surface },
+  budgetWarningText: { fontWeight: '800', fontSize: 13, lineHeight: 19 },
   masthead: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
   brand: { flexDirection: 'row', gap: 10, alignItems: 'center' },
   brandTitle: { color: colors.ink, fontSize: 21, fontWeight: '900', letterSpacing: -1.2, lineHeight: 25 },
