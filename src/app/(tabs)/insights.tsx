@@ -268,7 +268,7 @@ export default function InsightsScreen() {
                   }]} />
                 </View>
                 <Text style={styles.categoryShare}>
-                  {Math.round(category.share * 100)}% of purchases · Tap to explore
+                  {Math.round(category.share * 100)}% of spending · Tap to explore
                 </Text>
               </Pressable>
             ))}
