@@ -40,7 +40,7 @@ export default function HomeScreen() {
 
       {loading && <Card><Text style={ui.subtitle}>Loading your shopping data…</Text></Card>}
       {error && <Card>
-        <Text style={{ color: colors.danger, fontWeight: '800' }}>Could not load cloud data</Text>
+        <Text style={{ color: colors.danger, fontWeight: '800' }}>Couldn't load shopping data</Text>
         <Text style={ui.subtitle}>Check your connection and try again.</Text>
         <PrimaryButton label="Try again" secondary onPress={() => { void refresh(); }} />
       </Card>}
@@ -67,7 +67,8 @@ export default function HomeScreen() {
           </View>
           <Pressable accessibilityRole="button" accessibilityLabel="Edit overall budget"
             onPress={() => router.push('/budget')} style={styles.budgetEdit}>
-            <Text style={styles.budgetEditText}>Limit {formatPhp(budgetMinor)}  ↗</Text>
+            <Text style={styles.budgetEditText}>Limit {formatPhp(budgetMinor)}</Text>
+              <AppIcon name="arrow-up-right" color="#173322" size={15} />
           </Pressable>
         </View>
       </View>
@@ -93,9 +94,9 @@ export default function HomeScreen() {
         <Pressable accessibilityRole="button" accessibilityLabel="Review budget warning in cart"
           onPress={() => router.navigate('/cart')} style={[styles.budgetNotice, { borderColor: colors.danger }]}>
           <Text style={{ color: colors.danger, fontWeight: '800' }}>
-            ⚠ Your completed purchases and cart exceed the overall budget by {formatPhp(budget.overByMinor)}.
+            Your completed purchases and cart exceed the overall budget by {formatPhp(budget.overByMinor)}.
           </Text>
-          <Text style={ui.label}>Cart is still planned spending. Review items before checkout ↗</Text>
+          <Text style={ui.label}>Cart is still planned spending. Review items before checkout</Text>
         </Pressable>
       )}
       {(budget.status === 'near-limit' || budget.status === 'at-limit') && (
@@ -104,9 +105,9 @@ export default function HomeScreen() {
           <Text style={{ color: colors.warning, fontWeight: '800' }}>
             {budget.status === 'at-limit'
               ? 'Your completed purchases and planned cart use the full budget.'
-              : '⚠ Planned spending is at least 80% of your overall budget.'}
+              : 'Planned spending is at least 80% of your overall budget.'}
           </Text>
-          <Text style={ui.label}>Your cart is an estimate until checkout. Review cart ↗</Text>
+          <Text style={ui.label}>Your cart is an estimate until checkout. Review cart</Text>
         </Pressable>
       )}
       <View style={styles.actionPanel}>
@@ -124,7 +125,10 @@ export default function HomeScreen() {
       <View style={ui.row}>
         <SectionTitle>Recent spending</SectionTitle>
         <Pressable accessibilityRole="button" onPress={() => router.navigate('/history')}>
-          <Text style={styles.link}>View history ↗</Text>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4, minHeight: 44 }}>
+            <Text style={styles.link}>History</Text>
+            <AppIcon name="arrow-up-right" color={colors.primaryDeep} size={16} />
+          </View>
         </Pressable>
       </View>
 
@@ -185,7 +189,7 @@ const makeStyles = (colors: Palette) => StyleSheet.create({
   heroBottom: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-end', gap: 8, paddingTop: 3 },
   heroMiniLabel: { color: colors.heroMuted, fontSize: 9, letterSpacing: 1.2, fontWeight: '800' },
   heroMiniAmount: { color: colors.heroText, fontSize: 17, fontWeight: '800', paddingTop: 4 },
-  budgetEdit: { backgroundColor: colors.accent, borderRadius: 11, paddingHorizontal: 10, paddingVertical: 9 },
+  budgetEdit: { flexDirection: 'row', alignItems: 'center', gap: 5, minHeight: 44, backgroundColor: colors.accent, borderRadius: 11, paddingHorizontal: 10, paddingVertical: 7 },
   budgetEditText: { color: '#173322', fontWeight: '900', fontSize: 11 },
   duo: { flexDirection: 'row', gap: 9 },
   stat: {
