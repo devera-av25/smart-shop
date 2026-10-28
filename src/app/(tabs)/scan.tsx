@@ -759,7 +759,7 @@ export default function AddProductScreen() {
             <ScrollView contentContainerStyle={{ padding: 17, gap: 9 }}>
               {rememberedProducts.map((item) => (
                 <Pressable key={item.key} accessibilityRole="button"
-                  accessibilityLabel={'Choose ' + item.name}
+                  accessibilityLabel={'Review previous product ' + item.name}
                   style={[styles.previousRow, { backgroundColor: colors.surface, borderColor: colors.border }]}
                   onPress={() => chooseRecent(item)}>
                   <ProductPhoto imagePath={item.imagePath} label={item.name} size={54} expandable={false} />
@@ -767,7 +767,7 @@ export default function AddProductScreen() {
                     <Text style={styles.recentName}>{item.name}</Text>
                     <Text style={styles.footnote}>Last paid {formatPhp(item.lastPaidMinor)}</Text>
                   </View>
-                  <Text style={styles.inlineLink}>Use</Text>
+                  <Text style={styles.inlineLink}>Review</Text>
                 </Pressable>
               ))}
             </ScrollView>
