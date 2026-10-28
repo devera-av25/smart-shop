@@ -45,6 +45,7 @@ export default function AddProductScreen() {
   const [photo, setPhoto] = useState<PhotoDraft | null>(null);
   const [previousImage, setPreviousImage] = useState<PreviousImage | null>(null);
   const [wizardOpen, setWizardOpen] = useState(false);
+  const [draftOwnerId, setDraftOwnerId] = useState(userId);
   const [allRecentOpen, setAllRecentOpen] = useState(false);
   const [imageExpanded, setImageExpanded] = useState(false);
   const [preparing, setPreparing] = useState(false);
@@ -93,6 +94,7 @@ export default function AddProductScreen() {
     ++scanVersion.current;
     pendingRecognition.current = null;
     setWizardOpen(false);
+    setDraftOwnerId(userId);
     setAllRecentOpen(false);
     setImageExpanded(false);
     setDialog(null);
@@ -149,6 +151,7 @@ export default function AddProductScreen() {
   function startManual() {
     if (savingRef.current || preparing || busy) return;
     resetDraft();
+    setDraftOwnerId(userId);
     setNotice(null);
     setWizardOpen(true);
   }
@@ -227,6 +230,7 @@ export default function AddProductScreen() {
           }
           const selected = { uri: saved.uri, base64: saved.base64 };
           const version = ++scanVersion.current;
+          setDraftOwnerId(userId);
           // Only replace an existing draft after the picker actually returned a photo.
           setName('');
           setPrice('');
@@ -302,6 +306,7 @@ export default function AddProductScreen() {
     ++scanVersion.current;
     pendingRecognition.current = null;
     const draft = rememberedProductDraft(product);
+    setDraftOwnerId(userId);
     edited.current = { name: true, price: false, category: true };
     setPhoto(null);
     setPreviousImage(product.imagePath && userId
@@ -569,7 +574,7 @@ export default function AddProductScreen() {
         </Pressable>
       </ScrollView>
 
-      <Modal visible={wizardOpen} animationType="slide" transparent statusBarTranslucent
+      <Modal visible={wizardOpen && draftOwnerId === userId} animationType="slide" transparent statusBarTranslucent
         onRequestClose={closeWizard}>
         <KeyboardAvoidingView style={styles.modalBackdrop}
           behavior={Platform.OS === 'ios' ? 'padding' : 'height'}>
@@ -730,7 +735,7 @@ export default function AddProductScreen() {
         </KeyboardAvoidingView>
       </Modal>
 
-      <Modal visible={allRecentOpen} animationType="slide" transparent
+      <Modal visible={allRecentOpen && draftOwnerId === userId} animationType="slide" transparent
         onRequestClose={() => setAllRecentOpen(false)}>
         <View style={styles.modalBackdrop}>
           <SafeAreaView edges={['bottom']} style={[styles.recentSheet, { backgroundColor: colors.background }]}>
@@ -760,7 +765,7 @@ export default function AddProductScreen() {
         </View>
       </Modal>
 
-      <Modal visible={imageExpanded && Boolean(photo)} transparent animationType="fade"
+      <Modal visible={imageExpanded && draftOwnerId === userId && Boolean(photo)} transparent animationType="fade"
         onRequestClose={() => setImageExpanded(false)}>
         <View style={styles.fullImageBackdrop}>
           <Pressable accessibilityRole="button" accessibilityLabel="Close photo preview"
