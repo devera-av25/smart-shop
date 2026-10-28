@@ -2,7 +2,8 @@ import { router } from 'expo-router';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { ProductPhoto } from '@/components/ProductPhoto';
 import { BrandMark, Card, PrimaryButton, ProgressBar, Screen, SectionTitle, useUI } from '@/components/ui';
-import { formatPhp, percentageUsed, remainingMinor } from '@/features/shopping/calculations';
+import { formatPhp, percentageUsed } from '@/features/shopping/calculations';
+import { getBudgetGuidance } from '@/features/shopping/budget-guidance';
 import { useShop } from '@/features/shopping/ShopContext';
 import { useAppTheme } from '@/theme-provider';
 import { type Palette } from '@/theme';
@@ -12,10 +13,11 @@ export default function HomeScreen() {
   const { colors } = useAppTheme();
   const styles = makeStyles(colors);
   const { budgetMinor, spentMinor, estimatedMinor, cart, purchases, cloudMode, loading, error, refresh } = useShop();
-  const actualRemaining = remainingMinor(budgetMinor, spentMinor);
-  const projectedRemaining = remainingMinor(budgetMinor, spentMinor, estimatedMinor);
-  const over = actualRemaining < 0;
-  const afterOver = projectedRemaining < 0;
+  const budget = getBudgetGuidance(budgetMinor, spentMinor, estimatedMinor);
+  const actualRemaining = budget.actualRemainingMinor;
+  const projectedRemaining = budget.projectedRemainingMinor;
+  const over = budget.hasBudget && actualRemaining < 0;
+  const afterOver = budget.status === 'over-budget';
 
   return (
     <Screen>
@@ -49,15 +51,17 @@ export default function HomeScreen() {
           <Text style={styles.heroEyebrow}>YOUR BUDGET HEADROOM</Text>
           <View style={styles.statusPill}>
             <View style={[styles.statusDot, over && { backgroundColor: colors.danger }]} />
-            <Text style={styles.statusLabel}>{over ? 'OVER LIMIT' : 'ON TRACK'}</Text>
+            <Text style={styles.statusLabel}>{!budget.hasBudget ? 'SET BUDGET' : over ? 'OVER LIMIT' : 'ACTUAL ON TRACK'}</Text>
           </View>
         </View>
         <Text style={styles.heroAmount} numberOfLines={1} adjustsFontSizeToFit>
-          {formatPhp(actualRemaining)}
+          {budget.hasBudget ? formatPhp(actualRemaining) : '—'}
         </Text>
-        <Text style={styles.heroHint}>Available after completed purchases</Text>
+        <Text style={styles.heroHint}>
+          {budget.hasBudget ? 'Available after completed purchases only' : 'Set your overall budget to see spending headroom'}
+        </Text>
         <View style={styles.heroRule} />
-        <ProgressBar fraction={percentageUsed(spentMinor, budgetMinor) / 100} danger={over} onHero />
+        <ProgressBar fraction={budget.hasBudget ? percentageUsed(spentMinor, budgetMinor) / 100 : 0} danger={over} onHero />
         <View style={styles.heroBottom}>
           <View>
             <Text style={styles.heroMiniLabel}>SPENT SO FAR</Text>
@@ -81,12 +85,32 @@ export default function HomeScreen() {
         <View style={styles.stat}>
           <Text style={styles.statMarker}>02  /  AFTER CHECKOUT</Text>
           <Text style={[styles.statValue, afterOver && { color: colors.danger }]} numberOfLines={1} adjustsFontSizeToFit>
-            {formatPhp(projectedRemaining)}
+            {budget.hasBudget ? formatPhp(projectedRemaining) : '—'}
           </Text>
-          <Text style={ui.label}>{afterOver ? 'Above planned budget' : 'Projected amount left'}</Text>
+          <Text style={ui.label}>{!budget.hasBudget ? 'Set a budget first' : afterOver ? 'Planned total exceeds budget' : 'Projected amount left'}</Text>
         </View>
       </View>
 
+      {budget.status === 'over-budget' && (
+        <Pressable accessibilityRole="button" accessibilityLabel="Review budget warning in cart"
+          onPress={() => router.navigate('/cart')} style={[styles.budgetNotice, { borderColor: colors.danger }]}>
+          <Text style={{ color: colors.danger, fontWeight: '800' }}>
+            ⚠ Your completed purchases and cart exceed the overall budget by {formatPhp(budget.overByMinor)}.
+          </Text>
+          <Text style={ui.label}>Cart is still planned spending. Review items before checkout ↗</Text>
+        </Pressable>
+      )}
+      {(budget.status === 'near-limit' || budget.status === 'at-limit') && (
+        <Pressable accessibilityRole="button" accessibilityLabel="Review planned cart spending"
+          onPress={() => router.navigate('/cart')} style={[styles.budgetNotice, { borderColor: colors.border }]}>
+          <Text style={{ color: colors.warning, fontWeight: '800' }}>
+            {budget.status === 'at-limit'
+              ? 'Your completed purchases and planned cart use the full budget.'
+              : '⚠ Planned spending is at least 80% of your overall budget.'}
+          </Text>
+          <Text style={ui.label}>Your cart is an estimate until checkout. Review cart ↗</Text>
+        </Pressable>
+      )}
       <View style={styles.actionPanel}>
         <View style={{ flex: 1, gap: 6 }}>
           <Text style={styles.actionTag}>THE SMART MOVE</Text>
@@ -137,6 +161,7 @@ export default function HomeScreen() {
 }
 
 const makeStyles = (colors: Palette) => StyleSheet.create({
+  budgetNotice: { padding: 14, gap: 5, borderWidth: 1, borderRadius: 17, backgroundColor: colors.surface },
   masthead: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
   brand: { flexDirection: 'row', gap: 10, alignItems: 'center' },
   brandTitle: { color: colors.ink, fontSize: 21, fontWeight: '900', letterSpacing: -1.2, lineHeight: 25 },
