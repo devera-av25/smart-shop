@@ -109,7 +109,7 @@ export default function HomeScreen() {
           <Text style={{ color: colors.warning, fontWeight: '800' }}>
             {budget.status === 'at-limit'
               ? 'Your completed purchases and planned cart use the full budget.'
-              : 'Planned spending is at least 80% of this trip's budget.'}
+              : 'Planned spending is at least 80% of this trip budget.'}
           </Text>
           <Text style={ui.label}>Your cart is an estimate until checkout. Review cart</Text>
         </Pressable>
