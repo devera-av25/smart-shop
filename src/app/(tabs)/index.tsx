@@ -1,6 +1,7 @@
 import { router } from 'expo-router';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { ProductPhoto } from '@/components/ProductPhoto';
+import { AppIcon } from '@/components/AppIcon';
 import { BrandMark, Card, PrimaryButton, ProgressBar, Screen, SectionTitle, useUI } from '@/components/ui';
 import { formatPhp, percentageUsed } from '@/features/shopping/calculations';
 import { getBudgetGuidance } from '@/features/shopping/budget-guidance';
@@ -31,19 +32,16 @@ export default function HomeScreen() {
         </View>
         <Pressable accessibilityRole="button" accessibilityLabel="Appearance settings" onPress={() => router.push('/settings')}
           style={styles.settingsButton}>
-          <Text style={styles.settingsSymbol}>◐</Text>
+          <AppIcon name="settings-2" size={21} color={colors.primary} />
         </Pressable>
       </View>
 
-      <View style={styles.intro}>
-        <Text style={ui.title}>Shopping, sorted.</Text>
-        <Text style={ui.subtitle}>Your money has places to go. Make every peso count.</Text>
-      </View>
+      <Text style={[ui.title, { fontSize: 27 }]}>Your spending</Text>
 
       {loading && <Card><Text style={ui.subtitle}>Loading your shopping data…</Text></Card>}
       {error && <Card>
         <Text style={{ color: colors.danger, fontWeight: '800' }}>Could not load cloud data</Text>
-        <Text style={ui.subtitle}>{error}. Have you applied the Supabase migration?</Text>
+        <Text style={ui.subtitle}>Check your connection and try again.</Text>
         <PrimaryButton label="Try again" secondary onPress={() => { void refresh(); }} />
       </Card>}
       <View style={styles.hero}>
@@ -64,7 +62,7 @@ export default function HomeScreen() {
         <ProgressBar fraction={budget.hasBudget ? percentageUsed(spentMinor, budgetMinor) / 100 : 0} danger={over} onHero />
         <View style={styles.heroBottom}>
           <View>
-            <Text style={styles.heroMiniLabel}>SPENT SO FAR</Text>
+            <Text style={styles.heroMiniLabel}>COMPLETED SPENDING</Text>
             <Text style={styles.heroMiniAmount}>{formatPhp(spentMinor)}</Text>
           </View>
           <Pressable accessibilityRole="button" accessibilityLabel="Edit overall budget"
@@ -119,7 +117,7 @@ export default function HomeScreen() {
         </View>
         <Pressable accessibilityRole="button" accessibilityLabel="Add a product"
           style={styles.actionButton} onPress={() => router.navigate('/scan')}>
-          <Text style={styles.actionButtonText}>＋</Text>
+          <AppIcon name="plus" color="#F2FFD1" size={27} />
         </Pressable>
       </View>
 
@@ -133,7 +131,7 @@ export default function HomeScreen() {
       {purchases.length === 0 ? (
         <Card>
           <View style={styles.emptyRow}>
-            <Text style={styles.emptyIcon}>◎</Text>
+            <AppIcon name="shopping-bag" color={colors.primary} size={32} />
             <View style={{ flex: 1, gap: 4 }}>
               <Text style={styles.emptyTitle}>A clean slate.</Text>
               <Text style={ui.subtitle}>Check out your first cart to start tracking actual spending.</Text>
@@ -155,7 +153,7 @@ export default function HomeScreen() {
         </Card>
       ))}
 
-      <Text style={styles.footer}>EARLY ACCESS  /  {cloudMode ? 'Signed-in purchases are stored in Supabase.' : 'Shopping information currently lives in this demo session.'}</Text>
+      <Text style={styles.footer}>Your recent checkouts appear here. See History for more details.</Text>
     </Screen>
   );
 }
@@ -171,8 +169,8 @@ const makeStyles = (colors: Palette) => StyleSheet.create({
     backgroundColor: colors.surface, alignItems: 'center', justifyContent: 'center',
   },
   settingsSymbol: { color: colors.primary, fontSize: 24, fontWeight: '700' },
-  intro: { gap: 4, marginTop: 7 },
-  hero: { backgroundColor: colors.hero, borderRadius: 29, padding: 21, gap: 12, overflow: 'hidden' },
+  intro: { gap: 3 },
+  hero: { backgroundColor: colors.hero, borderRadius: 23, padding: 17, gap: 9, overflow: 'hidden' },
   heroHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 4 },
   heroEyebrow: { color: colors.heroMuted, fontSize: 10, fontWeight: '900', letterSpacing: 1.65 },
   statusPill: {
@@ -181,27 +179,27 @@ const makeStyles = (colors: Palette) => StyleSheet.create({
   },
   statusDot: { width: 6, height: 6, backgroundColor: colors.accent, borderRadius: 3 },
   statusLabel: { color: '#F4FCEB', fontSize: 9, fontWeight: '900', letterSpacing: 0.7 },
-  heroAmount: { fontSize: 38, fontWeight: '900', letterSpacing: -1.4, color: colors.heroText, paddingTop: 9 },
+  heroAmount: { fontSize: 33, fontWeight: '900', letterSpacing: -1.2, color: colors.heroText, paddingTop: 2 },
   heroHint: { color: colors.heroMuted, fontSize: 12 },
-  heroRule: { borderBottomWidth: 1, borderColor: '#4F6A57', borderStyle: 'dashed', marginVertical: 5 },
+  heroRule: { borderBottomWidth: 1, borderColor: '#4F6A57', borderStyle: 'dashed', marginVertical: 2 },
   heroBottom: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-end', gap: 8, paddingTop: 3 },
   heroMiniLabel: { color: colors.heroMuted, fontSize: 9, letterSpacing: 1.2, fontWeight: '800' },
   heroMiniAmount: { color: colors.heroText, fontSize: 17, fontWeight: '800', paddingTop: 4 },
   budgetEdit: { backgroundColor: colors.accent, borderRadius: 11, paddingHorizontal: 10, paddingVertical: 9 },
   budgetEditText: { color: '#173322', fontWeight: '900', fontSize: 11 },
-  duo: { flexDirection: 'row', gap: 11 },
+  duo: { flexDirection: 'row', gap: 9 },
   stat: {
-    flex: 1, backgroundColor: colors.surface, borderRadius: 21, padding: 15,
-    borderWidth: 1, borderColor: colors.border, gap: 9, minHeight: 140,
+    flex: 1, backgroundColor: colors.surface, borderRadius: 17, padding: 12,
+    borderWidth: 1, borderColor: colors.border, gap: 6, minHeight: 112,
   },
   statMarker: { fontSize: 9, fontWeight: '900', letterSpacing: 0.65, color: colors.muted },
   statValue: { fontSize: 22, fontWeight: '900', color: colors.ink, letterSpacing: -0.8 },
   actionPanel: {
-    backgroundColor: colors.accent, borderRadius: 24, padding: 18,
+    backgroundColor: colors.accent, borderRadius: 19, padding: 14,
     flexDirection: 'row', alignItems: 'center', gap: 12,
   },
   actionTag: { color: '#3A5937', fontSize: 9, fontWeight: '900', letterSpacing: 1.5 },
-  actionTitle: { color: '#183520', fontSize: 19, fontWeight: '900', letterSpacing: -0.5 },
+  actionTitle: { color: '#183520', fontSize: 17, fontWeight: '900', letterSpacing: -0.4 },
   actionDescription: { color: '#425C39', fontSize: 12, fontWeight: '600' },
   actionButton: {
     backgroundColor: '#193B27', width: 52, height: 52, borderRadius: 18,
