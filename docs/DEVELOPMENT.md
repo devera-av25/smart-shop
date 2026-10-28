@@ -247,3 +247,28 @@ Verify on Android:
 9. Switch between two accounts and verify Insights never shows another account's history. Check small Android screens and large text.
 
 Automated QA: npm run typecheck, npm run test:logic, Android JS bundle in GitHub Actions. Keep this PR in draft until Android acceptance.
+
+## Trip budgets — staged feature PR #16 (Android QA pending)
+
+**Why it changed:** One overall lifetime limit does not match a real grocery-shopping occasion. A **trip** is the budget container; each completed store checkout adds a separate, actual purchase to that same container. The customer starts a new trip deliberately. Going over limit is always permitted and is retained in Insights.
+
+**Schema deployed to hosted shop-mart on 2026-10-28:** `supabase/migrations/20261028173800_trip_budgets_multiple_checkouts.sql`. The original checkout RPC and legacy overall budget table remain for compatibility with earlier builds. New clients use `checkout_trip_batch(tripId,requestKey)`, whose atomic purchase snapshot/clear-cart operation keeps the active trip open, and `start_new_shopping_trip(label,budget)`, which refuses to close a trip with an unfinished cart. Editing an active trip name/limit uses owner-scoped RLS and column grants. Previous 7 purchase receipts were preserved. Unknown old budgets are **not** fabricated. Migration version must match client code: new build is required for multi-store checkouts.
+
+**Lifecycle:** Setting a budget does **not** create a new trip. `Edit plan` changes the current trip name and/or budget. `New trip` (name and budget optional) archives the old trip and its actual purchases and starts a fresh active trip with zero spend. The old trip remains available in Insights. If cart is nonempty, new trip refuses to proceed until the user checks out/removes items; no silent deletion. The app supports **one active trip per account**. Future scheduled-trip planning is not included yet.
+
+**Actual vs projected:** `spentMinor` now means paid receipts *for the active trip only*, while lifetime spending still comes from all the account's completed purchases. `budgetMinor` means the active trip limit or zero when no limit is set. Existing live forecast and no-block over-budget warnings apply to that active trip. In Insights, the date-period dashboard still uses all completed purchases; the new Trips sheet separately displays total paid per occasion, budget snapshot and exact overspend.
+
+### Trip-based budget Android acceptance
+
+1. Begin **Sunday groceries** with ₱1,500. Add a ₱600 item and checkout at Store A. Verify that the cart resets to zero but the *trip remains active*, showing ₱600 spent and ₱900 left.
+2. At Store B, add a ₱700 item and checkout under Sunday groceries. Verify two separate receipts in History/Insights, Sunday total ₱1,300, remaining ₱200. There must be no automatic new trip after checkout.
+3. Add another ₱300 and checkout. App warns the Sunday budget will be exceeded by ₱100, **but never blocks** checkout. Insights → Shopping trips → Sunday should show three receipts, ₱1,600 actually spent, ₱100 over.
+4. Tap **New trip**, optionally label it **Wednesday essentials** with ₱400 budget. Verify Home now shows ₱0 spent, ₱400 headroom. Sunday history and its ₱100 overrun must remain unchanged.
+5. Edit Wednesday's limit to ₱500 without starting another trip or losing existing checkouts. Repeat with no-limit and blank optional name.
+6. Add something to Wednesday's unsaved cart and try New trip. The app must refuse while retaining all products and their photographs. Checkout or remove products, then New trip should succeed.
+7. Check Home/Cart/Add forecast use only the active trip's paid checkouts + current cart, not all historic purchases. Date-filtered Insights should continue to sum all completed purchases across trips.
+8. Switch accounts and verify one user's trip names, budgets, receipts and product images never appear under another's session. Check dark/light, back navigation, large fonts, process restart and network errors.
+9. Duplicate tapping on a checkout must not create duplicate receipts. If a response is interrupted, retry with the same checkout request key must return the original receipt.
+10. Old purchases should display no invented budget limit when there was none recorded. Completed legacy receipts and Buy Again thumbnails still work.
+
+**Stacked PR order:** Phase C PR #15 remains unmerged; PR #16 is based on #15 and targets its feature branch. Do **not** merge to dev/main until Android acceptance. No Docker.
