@@ -62,10 +62,12 @@
 - [ ] Additional edge-case QA: repeated Camera/Gallery and manual entry, add-failure recovery and double-tap protection
 
 ### Priority 2 — Smart quantity and duplicate handling
-- [ ] Suggest increasing quantity if the same sellable product already exists in the active cart
-- [ ] Let the user choose between increase quantity and add separate entry, especially when price or variant differs
-- [ ] Treat bundles and multipacks as one sellable unit (e.g., soap 115g ×6 is one pack), not as six automatically added units
-- [ ] Prevent accidental duplicate saves from repeated taps
+- [x] Offer Increase quantity for conservative exact-name/category/price cart matches (Android QA passed)
+- [x] Let users choose Increase quantity or Add separately for matching items; same name with different price/category offers separate entry only
+- [x] Match complete normalized product name; pack sizes (115g ×6 vs 115g), volumes and variants never auto-merge
+- [x] Guard save and confirmation dialogs against rapid double taps (device acceptance reported)
+
+- [x] Android acceptance confirmed by user: same-price quantity increase, different-price separate item, multipack distinction, and the remaining test scenarios passed
 
 ### Priority 3 — Reuse previously recognized products
 - [ ] Suggest saved name, category, and packaging from the user's own prior items

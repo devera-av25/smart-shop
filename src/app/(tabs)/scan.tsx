@@ -8,6 +8,7 @@ import { ProductPhoto } from '@/components/ProductPhoto';
 import { formatPhp, parsePhpToMinor, remainingMinor } from '@/features/shopping/calculations';
 import { analyzeProductPhoto, type ScanSuggestion } from '@/features/shopping/analyze-product';
 import { SHOP_CATEGORIES, suggestCategory } from '@/features/shopping/category-suggestions';
+import { findCartDuplicate } from '@/features/shopping/cart-duplicates';
 import { useShop, type PhotoDraft } from '@/features/shopping/ShopContext';
 import { useAppTheme } from '@/theme-provider';
 import { type Palette } from '@/theme';
@@ -18,7 +19,7 @@ export default function AddProductScreen() {
   const ui = useUI();
   const { colors } = useAppTheme();
   const styles = makeStyles(colors);
-  const { addItem, cart, budgetMinor, spentMinor, estimatedMinor, loading, busy, error } = useShop();
+  const { addItem, changeQuantity, cart, budgetMinor, spentMinor, estimatedMinor, loading, busy, error } = useShop();
   const projectedRemaining = remainingMinor(budgetMinor, spentMinor, estimatedMinor);
   const [name, setName] = useState('');
   const [price, setPrice] = useState('');
@@ -126,40 +127,103 @@ export default function AddProductScreen() {
     }
   }
 
-  async function handleAdd() {
-    if (preparing || savingRef.current || busy || loading || Boolean(error)) return;
-    const minor = parsePhpToMinor(price);
-    if (!name.trim()) {
+  function clearSavedDraft(message: string) {
+    ++scanVersion.current; // Ignore an in-flight AI result from the previous product.
+    setName('');
+    setPrice('');
+    setPhoto(null);
+    setSuggestion(null);
+    setScanMessage(null);
+    userEdited.current = { name: false, price: false, category: false };
+    setCategory('Groceries');
+    setSavedNotice(message);
+    Keyboard.dismiss();
+    screenRef.current?.scrollTo({ y: 0, animated: true });
+    // Deliberately stay on Add to continue scanning.
+  }
+
+  function releaseSaveLock() {
+    savingRef.current = false;
+    setSaving(false);
+  }
+
+  function handleAdd() {
+    if (preparing || savingRef.current || busy || loading || Boolean(error) || scanning || scanActive.current) return;
+
+    const productName = name.trim();
+    const unitPriceMinor = parsePhpToMinor(price);
+    if (!productName) {
       Alert.alert('Product name required', 'Enter a product name before adding it.');
       return;
     }
-    if (minor === null || minor <= 0) {
+    if (unitPriceMinor === null || unitPriceMinor <= 0) {
       Alert.alert('Invalid price', 'Enter the visible price in pesos. Do not guess prices from photographs.');
       return;
     }
 
+    // Lock immediately, including while the user decides what to do with a duplicate.
+    // This prevents a double tap from opening two prompts or creating two entries.
     savingRef.current = true;
     setSaving(true);
-    try {
-      ++scanVersion.current; // Ignore an in-flight AI response after saving.
-      await addItem({ name: name.trim(), category, unitPriceMinor: minor, photo });
-      setName('');
-      setPrice('');
-      setPhoto(null);
-      setSuggestion(null);
-      setScanMessage(null);
-      userEdited.current = { name: false, price: false, category: false };
-      setCategory('Groceries');
-      setSavedNotice(name.trim());
-      Keyboard.dismiss();
-      screenRef.current?.scrollTo({ y: 0, animated: true });
-      // Default flow stays on Add: users can scan or type the next product.
-    } catch (problem) {
-      Alert.alert('Could not add item', problem instanceof Error ? problem.message : 'Please retry.');
-    } finally {
-      savingRef.current = false;
-      setSaving(false);
+    const draft = { name: productName, category, unitPriceMinor, photo };
+
+    async function persist(existingId?: string) {
+      try {
+        if (existingId) {
+          // Keep the existing photo, category and price. Only the quantity changes.
+          // New image is not uploaded unnecessarily.
+          await changeQuantity(existingId, 1);
+          clearSavedDraft(productName + ': quantity increased by 1');
+        } else {
+          await addItem(draft);
+          clearSavedDraft(productName + ' added to cart');
+        }
+      } catch (problem) {
+        // Keep the draft, image and user edits intact on failure.
+        Alert.alert('Could not update cart', problem instanceof Error ? problem.message : 'Please retry.');
+      } finally {
+        releaseSaveLock();
+      }
     }
+
+    const duplicate = findCartDuplicate(cart, draft);
+    if (duplicate?.kind === 'same-item') {
+      const item = duplicate.item;
+      Alert.alert(
+        'Already in your cart',
+        item.name + ' is already in the cart at ' + formatPhp(item.unitPriceMinor) +
+          ' each (quantity ' + item.quantity + '). Increase quantity, or keep a separate entry?' +
+          (photo ? ' Increasing quantity keeps the existing item photo.' : ''),
+        [
+          { text: 'Cancel', style: 'cancel', onPress: releaseSaveLock },
+          { text: 'Add separately', onPress: () => { void persist(); } },
+          { text: 'Increase quantity', onPress: () => { void persist(item.id); } },
+        ],
+        { cancelable: false },
+      );
+      return;
+    }
+
+    if (duplicate?.kind === 'different-details') {
+      const previous = duplicate.item;
+      const difference = [
+        duplicate.priceChanged ? 'price (' + formatPhp(previous.unitPriceMinor) + ' vs ' + formatPhp(unitPriceMinor) + ')' : null,
+        duplicate.categoryChanged ? 'category (' + previous.category + ' vs ' + category + ')' : null,
+      ].filter(Boolean).join(' and ');
+      Alert.alert(
+        'Similar item, different details',
+        'Your cart already has "' + previous.name + '", but the ' + difference +
+          ' differs. Add this as a separate item to preserve its actual price and category.',
+        [
+          { text: 'Cancel', style: 'cancel', onPress: releaseSaveLock },
+          { text: 'Add separately', onPress: () => { void persist(); } },
+        ],
+        { cancelable: false },
+      );
+      return;
+    }
+
+    void persist();
   }
 
   return (
@@ -183,7 +247,7 @@ export default function AddProductScreen() {
       </View>
       {savedNotice && (
         <View accessibilityRole="alert" style={[styles.savedBanner, { backgroundColor: colors.surfaceMuted, borderColor: colors.border }]}>
-          <Text style={{ color: colors.primaryDeep, fontWeight: '800' }}>✓ {savedNotice} added to cart</Text>
+          <Text style={{ color: colors.primaryDeep, fontWeight: '800' }}>✓ {savedNotice}</Text>
           <Text style={ui.label}>Ready for your next product. Scan or enter another item below.</Text>
         </View>
       )}
@@ -257,11 +321,11 @@ export default function AddProductScreen() {
         <Text style={styles.fieldLabel}>Product name</Text>
         <TextInput accessibilityLabel="Product name" style={ui.input}
           placeholder="e.g. Fresh milk 1L" placeholderTextColor={colors.placeholder}
-          value={name} onChangeText={onNameChanged} maxLength={100} />
+          value={name} onChangeText={onNameChanged} maxLength={100} editable={!saving} />
         <Text style={styles.fieldLabel}>Unit price (₱)</Text>
         <TextInput accessibilityLabel="Unit price in Philippine pesos" style={ui.input}
           keyboardType="decimal-pad" placeholder="e.g. 110.50"
-          placeholderTextColor={colors.placeholder} value={price} onChangeText={(value) => {
+          placeholderTextColor={colors.placeholder} value={price} editable={!saving} onChangeText={(value) => {
             userEdited.current.price = true;
             setSavedNotice(null);
             setPrice(value);
@@ -271,6 +335,7 @@ export default function AddProductScreen() {
           {categories.map((candidate) => (
             <Pressable key={candidate} accessibilityRole="button"
               accessibilityState={{ selected: candidate === category }}
+              disabled={saving}
               onPress={() => {
                 userEdited.current.category = true;
                 setSavedNotice(null);
@@ -283,9 +348,9 @@ export default function AddProductScreen() {
         </View>
         <Text style={ui.label}>Quantity defaults to 1. You can change it in your cart.</Text>
         <PrimaryButton label={saving || busy ? 'Saving…' : 'Add & scan next'}
-          disabled={saving || busy || preparing || loading || Boolean(error)}
+          disabled={saving || busy || preparing || loading || scanning || Boolean(error)}
           onPress={() => { void handleAdd(); }} />
-        <Text style={ui.label}>Saves this item and stays on Add. Open Cart whenever you're ready to review or checkout.</Text>
+        <Text style={ui.label}>Saves and stays on Add. If the item is already in Cart, choose Increase quantity or Add separately. Different prices stay separate.</Text>
       </Card>
     </Screen>
   );
