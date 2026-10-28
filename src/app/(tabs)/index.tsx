@@ -13,7 +13,7 @@ export default function HomeScreen() {
   const ui = useUI();
   const { colors } = useAppTheme();
   const styles = makeStyles(colors);
-  const { budgetMinor, spentMinor, estimatedMinor, cart, purchases, cloudMode, loading, error, refresh } = useShop();
+  const { budgetMinor, spentMinor, estimatedMinor, cart, purchases, activeTrip, cloudMode, loading, error, refresh } = useShop();
   const budget = getBudgetGuidance(budgetMinor, spentMinor, estimatedMinor);
   const actualRemaining = budget.actualRemainingMinor;
   const projectedRemaining = budget.projectedRemainingMinor;
@@ -37,6 +37,10 @@ export default function HomeScreen() {
       </View>
 
       <Text style={[ui.title, { fontSize: 27 }]}>Your spending</Text>
+      <Pressable accessibilityRole="button" onPress={() => router.push('/trips')} style={{ backgroundColor: colors.surface, borderColor: colors.border, borderWidth: 1, padding: 13, borderRadius: 16, gap: 3 }}>
+        <Text style={{ color: colors.primaryDeep, fontWeight: '800' }}>{activeTrip?.name || (activeTrip ? 'Unnamed shopping trip' : 'No active trip')}  ↗</Text>
+        <Text style={ui.label}>Manage budgets, occasions and shopping trips</Text>
+      </Pressable>
 
       {loading && <Card><Text style={ui.subtitle}>Loading your shopping data…</Text></Card>}
       {error && <Card>
@@ -56,7 +60,7 @@ export default function HomeScreen() {
           {budget.hasBudget ? formatPhp(actualRemaining) : '—'}
         </Text>
         <Text style={styles.heroHint}>
-          {budget.hasBudget ? 'Available after completed purchases only' : 'Set your overall budget to see spending headroom'}
+          {budget.hasBudget ? 'Available after completed purchases only' : 'Start a shopping trip to set its budget'}
         </Text>
         <View style={styles.heroRule} />
         <ProgressBar fraction={budget.hasBudget ? percentageUsed(spentMinor, budgetMinor) / 100 : 0} danger={over} onHero />
@@ -65,8 +69,8 @@ export default function HomeScreen() {
             <Text style={styles.heroMiniLabel}>COMPLETED SPENDING</Text>
             <Text style={styles.heroMiniAmount}>{formatPhp(spentMinor)}</Text>
           </View>
-          <Pressable accessibilityRole="button" accessibilityLabel="Edit overall budget"
-            onPress={() => router.push('/budget')} style={styles.budgetEdit}>
+          <Pressable accessibilityRole="button" accessibilityLabel="Edit trip budget"
+            onPress={() => router.push(activeTrip ? '/budget' : '/trips')} style={styles.budgetEdit}>
             <Text style={styles.budgetEditText}>Limit {formatPhp(budgetMinor)}</Text>
               <AppIcon name="arrow-up-right" color="#173322" size={15} />
           </Pressable>
@@ -94,7 +98,7 @@ export default function HomeScreen() {
         <Pressable accessibilityRole="button" accessibilityLabel="Review budget warning in cart"
           onPress={() => router.navigate('/cart')} style={[styles.budgetNotice, { borderColor: colors.danger }]}>
           <Text style={{ color: colors.danger, fontWeight: '800' }}>
-            Your completed purchases and cart exceed the overall budget by {formatPhp(budget.overByMinor)}.
+            Your completed purchases and cart exceed this trip's budget by {formatPhp(budget.overByMinor)}.
           </Text>
           <Text style={ui.label}>Cart is still planned spending. Review items before checkout</Text>
         </Pressable>
@@ -105,7 +109,7 @@ export default function HomeScreen() {
           <Text style={{ color: colors.warning, fontWeight: '800' }}>
             {budget.status === 'at-limit'
               ? 'Your completed purchases and planned cart use the full budget.'
-              : 'Planned spending is at least 80% of your overall budget.'}
+              : 'Planned spending is at least 80% of this trip's budget.'}
           </Text>
           <Text style={ui.label}>Your cart is an estimate until checkout. Review cart</Text>
         </Pressable>
@@ -132,7 +136,7 @@ export default function HomeScreen() {
         </Pressable>
       </View>
 
-      {purchases.length === 0 ? (
+      {purchases.filter((p) => p.tripId === activeTrip?.id).length === 0 ? (
         <Card>
           <View style={styles.emptyRow}>
             <AppIcon name="shopping-bag" color={colors.primary} size={32} />
@@ -142,7 +146,7 @@ export default function HomeScreen() {
             </View>
           </View>
         </Card>
-      ) : purchases.slice(0, 2).map((purchase) => (
+      ) : purchases.filter((p) => p.tripId === activeTrip?.id).slice(0, 2).map((purchase) => (
         <Card key={purchase.id}>
           <View style={[ui.row, { gap: 12 }]}>
             <ProductPhoto imagePath={purchase.items[0]?.imagePath}
@@ -157,7 +161,7 @@ export default function HomeScreen() {
         </Card>
       ))}
 
-      <Text style={styles.footer}>Your recent checkouts appear here. See History for more details.</Text>
+      <Text style={styles.footer}>Recent checkouts for this trip. See History for all your trips.</Text>
     </Screen>
   );
 }
