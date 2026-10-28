@@ -1,59 +1,439 @@
-import { StyleSheet, Text, View } from 'react-native';
-import { Card, ProgressBar, Screen, SectionTitle, useUI } from '@/components/ui';
-import { formatPhp, percentageUsed } from '@/features/shopping/calculations';
+import { useMemo, useState } from 'react';
+import { Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
+import { AppIcon } from '@/components/AppIcon';
+import { ProductPhoto } from '@/components/ProductPhoto';
+import { Card, Screen, SectionTitle, useUI } from '@/components/ui';
+import { formatPhp } from '@/features/shopping/calculations';
+import {
+  buildInsights, filterInsightPurchases, type InsightsPeriod, type InsightDrilldown,
+} from '@/features/shopping/insights-analytics';
 import { useShop } from '@/features/shopping/ShopContext';
 import { useAppTheme } from '@/theme-provider';
 import { type Palette } from '@/theme';
+
+const periods: { value: InsightsPeriod; label: string }[] = [
+  { value: '7d', label: '7D' }, { value: '30d', label: '30D' },
+  { value: '90d', label: '90D' }, { value: 'all', label: 'All' },
+];
 
 export default function InsightsScreen() {
   const ui = useUI();
   const { colors } = useAppTheme();
   const styles = makeStyles(colors);
-  const { purchases, spentMinor, budgetMinor, cloudMode, loading, error } = useShop();
-  const spendingByCategory = new Map<string, number>();
-  for (const purchase of purchases) {
-    for (const item of purchase.items) {
-      spendingByCategory.set(item.category,
-        (spendingByCategory.get(item.category) ?? 0) + item.quantity * item.unitPriceMinor);
-    }
+  const { purchases, loading, error } = useShop();
+  const [period, setPeriod] = useState<InsightsPeriod>('30d');
+  const [selectedBucket, setSelectedBucket] = useState<string | null>(null);
+  const [selectedCategory, setSelectedCategory] = useState<string | null>(null);
+  const [detailModal, setDetailModal] = useState(false);
+  const [moreCategories, setMoreCategories] = useState(false);
+  const [moreProducts, setMoreProducts] = useState(false);
+
+  const summary = useMemo(() => buildInsights(purchases, period), [purchases, period]);
+  const drilldown = useMemo(
+    () => filterInsightPurchases(summary, selectedCategory, selectedBucket),
+    [summary, selectedCategory, selectedBucket],
+  );
+  const activeBucket = summary.buckets.find((b) => b.id === selectedBucket);
+  const maxBucket = Math.max(1, ...summary.buckets.map((b) => b.totalMinor));
+  const topCategory = summary.categories[0];
+  const change = summary.changePercent;
+  const totalForFilter = drilldown.reduce((sum, p) => sum + p.amountMinor, 0);
+  const hasFilter = Boolean(selectedCategory || selectedBucket);
+
+  function selectPeriod(value: InsightsPeriod) {
+    setPeriod(value);
+    setSelectedBucket(null);
+    setSelectedCategory(null);
   }
-  const categories = [...spendingByCategory.entries()].sort((a, b) => b[1] - a[1]);
+  function chooseCategory(value: string) {
+    setSelectedCategory((current) => current === value ? null : value);
+    setMoreCategories(false);
+  }
+  function chooseBucket(value: string) {
+    setSelectedBucket((current) => current === value ? null : value);
+  }
+  function clearFilters() {
+    setSelectedBucket(null);
+    setSelectedCategory(null);
+  }
+
+  function receipt(entry: InsightDrilldown, showItems: boolean) {
+    return (
+      <View key={entry.purchaseId} style={styles.receiptRow}>
+        <View style={[styles.receiptIcon, { backgroundColor: colors.surfaceMuted }]}>
+          <AppIcon name="receipt-text" size={19} color={colors.primaryDeep} />
+        </View>
+        <View style={{ flex: 1, gap: 3 }}>
+          <Text style={styles.receiptDate}>
+            {new Date(entry.purchasedAt).toLocaleDateString('en-PH', {
+              month: 'short', day: 'numeric', year: 'numeric',
+            })}
+          </Text>
+          <Text style={ui.label}>
+            {entry.items.length} {entry.items.length === 1 ? 'product' : 'products'}
+          </Text>
+        </View>
+        <Text style={styles.receiptAmount}>{formatPhp(entry.amountMinor)}</Text>
+        {showItems && (
+          <View style={[styles.receiptItems, { borderTopColor: colors.border }]}>
+            {entry.items.map((item) => (
+              <View key={item.id} style={styles.receiptLine}>
+                <ProductPhoto imagePath={item.imagePath} localUri={item.localUri}
+                  label={item.name} size={40} expandable={false} />
+                <View style={{ flex: 1, gap: 2 }}>
+                  <Text numberOfLines={2} style={styles.lineName}>{item.name}</Text>
+                  <Text style={ui.label}>Qty {item.quantity} · {formatPhp(item.unitPriceMinor)} each</Text>
+                </View>
+                <Text style={styles.linePrice}>{formatPhp(item.unitPriceMinor * item.quantity)}</Text>
+              </View>
+            ))}
+          </View>
+        )}
+      </View>
+    );
+  }
 
   return (
     <Screen>
-      <Text style={ui.kicker}>SPENDING OVERVIEW</Text>
-      <Text style={ui.title}>Insights</Text>
-      <Text style={ui.subtitle}>Actual spending from confirmed purchases only.</Text>
-      {loading && <Text style={ui.subtitle}>Loading spending insights…</Text>}
-      {error && <Text style={{ color: colors.danger }}>{error}</Text>}
-      <Card>
-        <Text style={ui.label}>{cloudMode ? 'Total recorded spending' : 'Total spent this demo session'}</Text>
-        <Text style={styles.bigNumber}>{formatPhp(spentMinor)}</Text>
-        <ProgressBar fraction={percentageUsed(spentMinor, budgetMinor) / 100} danger={spentMinor > budgetMinor} />
-        <View style={ui.row}>
-          <Text style={ui.label}>Overall budget used</Text>
-          <Text style={styles.bold}>{Math.round(percentageUsed(spentMinor, budgetMinor))}%</Text>
+      <View style={styles.header}>
+        <View style={{ flex: 1 }}>
+          <Text style={ui.kicker}>YOUR SPENDING</Text>
+          <Text style={ui.title}>Insights</Text>
+        </View>
+        <View style={[styles.headerIcon, { backgroundColor: colors.surfaceMuted }]}>
+          <AppIcon name="chart-no-axes-column" size={23} color={colors.primaryDeep} />
+        </View>
+      </View>
+
+      <View accessibilityRole="radiogroup" style={[styles.periodTabs, {
+        backgroundColor: colors.surfaceMuted,
+      }]}>
+        {periods.map((item) => (
+          <Pressable key={item.value} accessibilityRole="radio"
+            accessibilityLabel={item.label === 'All' ? 'All time' : 'Last ' + item.label.slice(0, -1) + ' days'}
+            accessibilityState={{ checked: period === item.value }}
+            style={[styles.periodTab, period === item.value && {
+              backgroundColor: colors.surface,
+              borderColor: colors.border, borderWidth: 1,
+            }]}
+            onPress={() => selectPeriod(item.value)}>
+            <Text style={[styles.periodText, {
+              color: period === item.value ? colors.primaryDeep : colors.muted,
+            }]}>{item.label}</Text>
+          </Pressable>
+        ))}
+      </View>
+      {loading && <Text style={ui.subtitle}>Loading your purchases…</Text>}
+      {error && <Text accessibilityRole="alert" style={{ color: colors.danger }}>
+        Could not load purchases. Try again from Home.
+      </Text>}
+
+      <Card style={styles.hero}>
+        <Text style={ui.label}>Spent · {summary.periodLabel}</Text>
+        <Text style={styles.heroAmount} numberOfLines={1} adjustsFontSizeToFit>
+          {formatPhp(summary.totalMinor)}
+        </Text>
+        <View style={styles.heroBottom}>
+          <View style={styles.tripBadge}>
+            <AppIcon name="shopping-bag" color={colors.primaryDeep} size={17} />
+            <Text style={styles.tripCount}>
+              {summary.purchaseCount} {summary.purchaseCount === 1 ? 'trip' : 'trips'}
+            </Text>
+          </View>
+          {change === null ? (
+            <Text style={styles.changeNeutral}>
+              {period === 'all' ? 'Lifetime spending' : 'No prior-period comparison'}
+            </Text>
+          ) : (
+            <View style={styles.changeRow}>
+              <AppIcon name={change > 0 ? 'trending-up' : change < 0 ? 'trending-down' : 'minus'}
+                color={change > 0 ? colors.warning : colors.primaryDeep} size={16} />
+              <Text style={[styles.changeText, {
+                color: change > 0 ? colors.warning : colors.primaryDeep,
+              }]}>
+                {Math.abs(change).toFixed(1)}% {change > 0 ? 'more' : change < 0 ? 'less' : 'change'} vs prior
+              </Text>
+            </View>
+          )}
         </View>
       </Card>
-      <SectionTitle>By category</SectionTitle>
-      {categories.length === 0 ? (
-        <Card><Text style={ui.subtitle}>No spending recorded yet. Complete a purchase to see a category breakdown.</Text></Card>
-      ) : categories.map(([category, amount]) => (
-        <Card key={category}>
-          <View style={ui.row}>
-            <Text style={styles.bold}>{category}</Text>
-            <Text style={styles.bold}>{formatPhp(amount)}</Text>
+
+      {summary.purchaseCount === 0 ? (
+        <Card>
+          <View style={styles.emptyPanel}>
+            <AppIcon name="chart-no-axes-column" size={27} color={colors.muted} />
+            <Text style={styles.emptyTitle}>No purchases in this period</Text>
+            <Text style={[ui.subtitle, { textAlign: 'center' }]}>
+              Completed shopping trips will appear here. Try another period to explore older purchases.
+            </Text>
           </View>
-          <ProgressBar fraction={spentMinor ? amount / spentMinor : 0} />
         </Card>
-      ))}
-      <Text style={styles.note}>{cloudMode ? 'Transactions are saved to Supabase; date filters and budget periods are planned next.' : 'Demo data resets on app restart. Date filters will follow.'}</Text>
+      ) : (
+        <>
+          <Card>
+            <View style={styles.sectionHeader}>
+              <SectionTitle>Spending trend</SectionTitle>
+              <Text style={ui.label}>Tap a bar to filter</Text>
+            </View>
+            <ScrollView horizontal showsHorizontalScrollIndicator={false}
+              contentContainerStyle={styles.chartScroll}>
+              {summary.buckets.map((bucket) => {
+                const active = selectedBucket === bucket.id;
+                const height = Math.max(4, Math.round(bucket.totalMinor / maxBucket * 88));
+                return (
+                  <Pressable key={bucket.id} accessibilityRole="button"
+                    accessibilityLabel={bucket.label + ': ' + formatPhp(bucket.totalMinor) +
+                      ', ' + bucket.purchaseCount + ' trips. Tap to filter.'}
+                    accessibilityState={{ selected: active }}
+                    onPress={() => chooseBucket(bucket.id)}
+                    style={[styles.chartColumn, active && {
+                      backgroundColor: colors.surfaceMuted,
+                    }]}>
+                    <View style={styles.barArea}>
+                      <View style={[styles.chartBar, {
+                        height,
+                        backgroundColor: active ? colors.primaryDeep :
+                          bucket.totalMinor > 0 ? colors.primary : colors.track,
+                      }]} />
+                    </View>
+                    <Text numberOfLines={1} style={[styles.chartLabel, {
+                      color: active ? colors.primaryDeep : colors.muted,
+                    }]}>{bucket.label}</Text>
+                  </Pressable>
+                );
+              })}
+            </ScrollView>
+            {activeBucket && (
+              <View style={[styles.selectedHint, { backgroundColor: colors.surfaceMuted }]}>
+                <Text style={styles.selectedText}>
+                  {activeBucket.label} · {formatPhp(activeBucket.totalMinor)} · {activeBucket.purchaseCount} trips
+                </Text>
+                <Pressable accessibilityRole="button" accessibilityLabel="Clear selected time period"
+                  onPress={() => setSelectedBucket(null)} style={styles.clearSmall}>
+                  <AppIcon name="x" size={17} color={colors.primaryDeep} />
+                </Pressable>
+              </View>
+            )}
+          </Card>
+
+          <Card>
+            <View style={styles.sectionHeader}>
+              <SectionTitle>Where it went</SectionTitle>
+              {summary.categories.length > 3 && (
+                <Pressable accessibilityRole="button" accessibilityLabel="Show all spending categories"
+                  onPress={() => setMoreCategories(true)} style={styles.smallButton}>
+                  <Text style={styles.link}>See all</Text>
+                  <AppIcon name="arrow-up-right" size={15} color={colors.primaryDeep} />
+                </Pressable>
+              )}
+            </View>
+            {summary.categories.slice(0, 3).map((category) => (
+              <Pressable key={category.name} accessibilityRole="button"
+                accessibilityLabel={'Filter to ' + category.name + ', ' + formatPhp(category.totalMinor)}
+                accessibilityState={{ selected: selectedCategory === category.name }}
+                onPress={() => chooseCategory(category.name)}
+                style={[styles.categoryRow, selectedCategory === category.name && {
+                  backgroundColor: colors.surfaceMuted,
+                }]}>
+                <View style={styles.categoryTextRow}>
+                  <Text style={styles.categoryName}>{category.name}</Text>
+                  <Text style={styles.categoryAmount}>{formatPhp(category.totalMinor)}</Text>
+                </View>
+                <View style={[styles.track, { backgroundColor: colors.track }]}>
+                  <View style={[styles.fill, {
+                    width: (category.share * 100) + '%' ,
+                    backgroundColor: selectedCategory === category.name ? colors.accent : colors.primary,
+                  }]} />
+                </View>
+                <Text style={ui.label}>{Math.round(category.share * 100)}% of itemized spending</Text>
+              </Pressable>
+            ))}
+          </Card>
+
+          {topCategory && (
+            <Card style={styles.topProducts}>
+              <View style={styles.sectionHeader}>
+                <SectionTitle>Most bought</SectionTitle>
+                {summary.products.length > 3 && (
+                  <Pressable accessibilityRole="button" accessibilityLabel="Show all products"
+                    onPress={() => setMoreProducts(true)} style={styles.smallButton}>
+                    <Text style={styles.link}>See all</Text>
+                    <AppIcon name="arrow-up-right" size={15} color={colors.primaryDeep} />
+                  </Pressable>
+                )}
+              </View>
+              {summary.products.slice(0, 3).map((product, i) => (
+                <View key={product.key} style={styles.productRow}>
+                  <View style={[styles.rank, { backgroundColor: colors.surfaceMuted }]}>
+                    <Text style={styles.rankText}>{i + 1}</Text>
+                  </View>
+                  <View style={{ flex: 1 }}>
+                    <Text numberOfLines={1} style={styles.productName}>{product.name}</Text>
+                    <Text style={ui.label}>{product.quantity} units purchased</Text>
+                  </View>
+                  <Text style={styles.productAmount}>{formatPhp(product.totalMinor)}</Text>
+                </View>
+              ))}
+            </Card>
+          )}
+        </>
+      )}
+
+      {summary.purchaseCount > 0 && (
+        <Card>
+          <View style={styles.sectionHeader}>
+            <SectionTitle>{hasFilter ? 'Matching purchases' : 'Recent purchases'}</SectionTitle>
+            {hasFilter && (
+              <Pressable accessibilityRole="button" accessibilityLabel="Clear purchase filters"
+                onPress={clearFilters} style={styles.smallButton}>
+                <AppIcon name="x" size={15} color={colors.primaryDeep} />
+                <Text style={styles.link}>Clear</Text>
+              </Pressable>
+            )}
+          </View>
+          {hasFilter && (
+            <Text style={ui.label}>
+              {selectedCategory ?? 'All categories'}
+              {activeBucket ? ' · ' + activeBucket.label : ''} · {formatPhp(totalForFilter)}
+            </Text>
+          )}
+          {drilldown.length === 0 ? (
+            <Text style={ui.subtitle}>No purchases match these filters. Clear one to see more.</Text>
+          ) : (
+            <>
+              {drilldown.slice(0, 3).map((entry) => receipt(entry, false))}
+              <Pressable accessibilityRole="button" accessibilityLabel="Open purchase details"
+                onPress={() => setDetailModal(true)} style={styles.viewDetails}>
+                <Text style={styles.link}>View {drilldown.length} {drilldown.length === 1 ? 'purchase' : 'purchases'}</Text>
+                <AppIcon name="arrow-up-right" size={17} color={colors.primaryDeep} />
+              </Pressable>
+            </>
+          )}
+        </Card>
+      )}
+
+      <Modal visible={detailModal} transparent animationType="slide"
+        onRequestClose={() => setDetailModal(false)}>
+        <View style={styles.overlay}>
+          <SafeAreaView edges={['bottom']} style={[styles.sheet, { backgroundColor: colors.background }]}>
+            <View style={[styles.sheetHeader, { borderBottomColor: colors.border }]}>
+              <View style={{ flex: 1 }}>
+                <Text style={ui.kicker}>COMPLETED PURCHASES</Text>
+                <Text style={styles.sheetTitle}>{formatPhp(totalForFilter)}</Text>
+                <Text style={ui.label}>{drilldown.length} matching shopping trips</Text>
+              </View>
+              <Pressable accessibilityRole="button" accessibilityLabel="Close purchase details"
+                onPress={() => setDetailModal(false)} style={styles.closeButton}>
+                <AppIcon name="x" color={colors.primaryDeep} size={22} />
+              </Pressable>
+            </View>
+            <ScrollView contentContainerStyle={styles.modalContent}>
+              {drilldown.map((entry) => (
+                <Card key={entry.purchaseId}>
+                  {receipt(entry, true)}
+                </Card>
+              ))}
+            </ScrollView>
+          </SafeAreaView>
+        </View>
+      </Modal>
+
+      <Modal visible={moreCategories || moreProducts} transparent animationType="slide"
+        onRequestClose={() => { setMoreCategories(false); setMoreProducts(false); }}>
+        <View style={styles.overlay}>
+          <SafeAreaView edges={['bottom']} style={[styles.sheet, { backgroundColor: colors.background }]}>
+            <View style={[styles.sheetHeader, { borderBottomColor: colors.border }]}>
+              <Text style={styles.sheetTitle}>{moreCategories ? 'All categories' : 'Most bought products'}</Text>
+              <Pressable accessibilityRole="button" accessibilityLabel="Close list"
+                onPress={() => { setMoreCategories(false); setMoreProducts(false); }}
+                style={styles.closeButton}>
+                <AppIcon name="x" color={colors.primaryDeep} size={22} />
+              </Pressable>
+            </View>
+            <ScrollView contentContainerStyle={styles.modalContent}>
+              {moreCategories ? summary.categories.map((cat) => (
+                <Pressable key={cat.name} accessibilityRole="button"
+                  accessibilityLabel={'Filter to category ' + cat.name}
+                  onPress={() => chooseCategory(cat.name)}
+                  style={[styles.optionRow, { backgroundColor: colors.surface }]}>
+                  <Text style={styles.categoryName}>{cat.name}</Text>
+                  <Text style={styles.categoryAmount}>{formatPhp(cat.totalMinor)}</Text>
+                </Pressable>
+              )) : summary.products.map((product) => (
+                <View key={product.key} style={[styles.optionRow, { backgroundColor: colors.surface }]}>
+                  <View style={{ flex: 1, gap: 3 }}>
+                    <Text style={styles.productName}>{product.name}</Text>
+                    <Text style={ui.label}>{product.quantity} units purchased</Text>
+                  </View>
+                  <Text style={styles.productAmount}>{formatPhp(product.totalMinor)}</Text>
+                </View>
+              ))}
+            </ScrollView>
+          </SafeAreaView>
+        </View>
+      </Modal>
     </Screen>
   );
 }
 
 const makeStyles = (colors: Palette) => StyleSheet.create({
-  bigNumber: { color: colors.ink, fontWeight: '900', fontSize: 32 },
-  bold: { color: colors.ink, fontWeight: '800', fontSize: 14 },
-  note: { color: colors.muted, textAlign: 'center', fontSize: 12, lineHeight: 19 },
+  header: { flexDirection: 'row', alignItems: 'center' },
+  headerIcon: { width: 44, height: 44, borderRadius: 14, justifyContent: 'center', alignItems: 'center' },
+  periodTabs: { flexDirection: 'row', borderRadius: 15, padding: 4, gap: 4 },
+  periodTab: { minHeight: 43, flex: 1, justifyContent: 'center', alignItems: 'center', borderRadius: 12 },
+  periodText: { fontWeight: '900', fontSize: 13 },
+  hero: { padding: 17, gap: 8 },
+  heroAmount: { color: colors.ink, fontWeight: '900', fontSize: 33, letterSpacing: -1.1 },
+  heroBottom: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 8 },
+  tripBadge: { flexDirection: 'row', alignItems: 'center', gap: 6 },
+  tripCount: { color: colors.primaryDeep, fontSize: 12, fontWeight: '800' },
+  changeRow: { flexDirection: 'row', gap: 4, alignItems: 'center' },
+  changeText: { fontWeight: '800', fontSize: 11 },
+  changeNeutral: { color: colors.muted, fontSize: 11 },
+  sectionHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 8 },
+  chartScroll: { gap: 4, paddingVertical: 6 },
+  chartColumn: { width: 45, minHeight: 123, padding: 3, borderRadius: 10, alignItems: 'center',
+    justifyContent: 'flex-end', gap: 7 },
+  barArea: { height: 89, width: 30, justifyContent: 'flex-end', alignItems: 'center' },
+  chartBar: { width: 25, borderTopLeftRadius: 7, borderTopRightRadius: 7 },
+  chartLabel: { fontSize: 10, fontWeight: '700', width: 45, textAlign: 'center' },
+  selectedHint: { flexDirection: 'row', alignItems: 'center', borderRadius: 12, paddingLeft: 10 },
+  selectedText: { color: colors.primaryDeep, fontSize: 12, fontWeight: '700', flex: 1 },
+  clearSmall: { minWidth: 44, minHeight: 44, alignItems: 'center', justifyContent: 'center' },
+  categoryRow: { borderRadius: 12, minHeight: 58, paddingVertical: 6, paddingHorizontal: 8, gap: 5 },
+  categoryTextRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 8 },
+  categoryName: { flex: 1, color: colors.ink, fontSize: 13, fontWeight: '800' },
+  categoryAmount: { color: colors.primaryDeep, fontSize: 13, fontWeight: '800' },
+  track: { height: 7, borderRadius: 6, overflow: 'hidden' },
+  fill: { height: '100%', borderRadius: 6 },
+  topProducts: { gap: 4 },
+  productRow: { flexDirection: 'row', alignItems: 'center', minHeight: 48, gap: 10 },
+  rank: { width: 30, height: 30, borderRadius: 10, alignItems: 'center', justifyContent: 'center' },
+  rankText: { color: colors.primaryDeep, fontWeight: '900' },
+  productName: { color: colors.ink, fontSize: 13, fontWeight: '800' },
+  productAmount: { color: colors.primaryDeep, fontSize: 12, fontWeight: '800' },
+  smallButton: { minHeight: 44, flexDirection: 'row', alignItems: 'center', gap: 4 },
+  link: { color: colors.primaryDeep, fontSize: 12, fontWeight: '800' },
+  receiptRow: { flexDirection: 'row', alignItems: 'center', gap: 9, minHeight: 54, flexWrap: 'wrap' },
+  receiptIcon: { width: 37, height: 37, borderRadius: 11, justifyContent: 'center', alignItems: 'center' },
+  receiptDate: { color: colors.ink, fontSize: 13, fontWeight: '800' },
+  receiptAmount: { color: colors.primaryDeep, fontSize: 13, fontWeight: '900' },
+  receiptItems: { width: '100%', borderTopWidth: 1, paddingTop: 8, gap: 8 },
+  receiptLine: { flexDirection: 'row', alignItems: 'center', gap: 9, minHeight: 44 },
+  lineName: { color: colors.ink, fontSize: 13, fontWeight: '700' },
+  linePrice: { color: colors.primaryDeep, fontSize: 12, fontWeight: '800' },
+  viewDetails: { flexDirection: 'row', minHeight: 44, justifyContent: 'center', alignItems: 'center', gap: 7 },
+  emptyPanel: { paddingVertical: 12, alignItems: 'center', gap: 9 },
+  emptyTitle: { color: colors.ink, fontWeight: '900', fontSize: 16 },
+  overlay: { flex: 1, backgroundColor: '#06140C9C', justifyContent: 'flex-end' },
+  sheet: { maxHeight: '83%', minHeight: '35%', borderTopLeftRadius: 24, borderTopRightRadius: 24,
+    overflow: 'hidden' },
+  sheetHeader: { paddingHorizontal: 17, paddingVertical: 11, borderBottomWidth: 1,
+    flexDirection: 'row', alignItems: 'center' },
+  sheetTitle: { fontSize: 21, fontWeight: '900', color: colors.ink, flex: 1 },
+  closeButton: { width: 44, height: 44, justifyContent: 'center', alignItems: 'center' },
+  modalContent: { padding: 14, paddingBottom: 28, gap: 9 },
+  optionRow: { flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 55,
+    paddingHorizontal: 14, paddingVertical: 9, borderRadius: 14 },
 });
