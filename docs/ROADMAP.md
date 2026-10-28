@@ -92,12 +92,12 @@
 **Decision (October 28, 2026):** Move experience quality **ahead of release readiness**. The existing shopping workflows are functionally accepted, but the mobile UI has excessive vertical scrolling, internal technical copy, character/emoji icons, native system alerts, and limited analytical drill-down. Click-first navigation takes precedence over scroll-first layouts. Implementation plan and acceptance criteria: [Mobile UX redesign](MOBILE_UX_REDESIGN.md).
 
 ### P0 — Fast Add flow and compact layouts
-- [x] Implement compact Add launchpad with Camera, Gallery, Manual, Buy again, and budget/cart summary (Android QA pending)
-- [x] Implement photo review modal: real photo with circular spinner overlay → persistent thumbnail + editable fields → Add & scan next (Android QA pending)
-- [x] Compact Camera/Gallery/Buy again thumbnail persists throughout review with view/change/remove controls (Android QA pending)
+- [x] Implement compact Add launchpad with Camera, Gallery, Manual, Buy again, and budget/cart summary (Android QA passed)
+- [x] Implement photo review modal: real photo with circular spinner overlay → persistent thumbnail + editable fields → Add & scan next (Android QA passed)
+- [x] Compact Camera/Gallery/Buy again thumbnail persists throughout review with view/change/remove controls (Android QA passed)
 - [x] Remove scan-status paragraphs, provider branding and confidence/detection diagnostics from normal Add flow; keep concise error/retry actions and accessibility announcements
-- [x] Keep Add & scan next in fixed wizard footer; Camera/Gallery/Manual/Cart are first-viewport actions (Android viewport validation pending)
-- [x] Implement close/discard, retry, manual fallback, permission warnings, keyboard/back, single-save, and multiple-product guard (Android edge-case QA pending)
+- [x] Keep Add & scan next in fixed wizard footer; Camera/Gallery/Manual/Cart are first-viewport actions (Android acceptance reported)
+- [x] Implement close/discard, retry, manual fallback, permission warnings, keyboard/back, single-save, and multiple-product guard (Android acceptance reported)
 - [x] Keep normal Add UI free of provider/service names; provide on-demand About photo scanning and explicit retry-attempt notice
 
 ### P0 — Unified UI controls and confirmations
@@ -106,7 +106,7 @@
 - [ ] Replace tab/action character glyphs and emojis with one consistent vector icon set; consistent active/inactive states and ≥44dp touch targets
 - [ ] Establish spacing/typography/components: compact cards, consistent row density, tap-target sizes, safe areas and dark/light contrast
 
-- [ ] **Phase A Android acceptance:** photo → spinner on actual photo → editable review → save → next; Buy again image/price; manual; duplicates; cancellation, retry, and small-screen keyboard
+- [x] **Phase A Android acceptance confirmed by user:** photo → spinner on actual photo → editable review → save → next; Buy again image/price; manual; duplicates; cancellation, retry, and small-screen keyboard test cases reported working as expected
 
 ### P1 — Genuine interactive Insights
 - [ ] Redesign Insights as a dashboard (at-a-glance total, period change, spending trend chart, categories share, top purchases/products)
