@@ -187,3 +187,28 @@ A shared app-styled confirmation dialog replaces default native alerts within Ad
 7. Test budget forecast, completed checkout, light/dark, small screens with keyboard and large text, and switching between two signed-in accounts.
 
 Automated checks: npm run typecheck, npm run test:logic, npx expo export --platform android. Physical Android acceptance required before PR merge.
+
+
+## Phase B — Visual consistency (Android QA pending)
+
+This phase keeps shopping and Supabase behavior unchanged while simplifying the mobile presentation:
+
+- A single **Lucide icon** family replaces typed text symbols on navigation tabs and key Add, Home, Cart, History, Settings and Budget controls. The `@react-native-vector-icons/lucide` import loads fonts dynamically and works in Expo Go; no custom native build or image asset is required.
+- The **AppDialog** introduced for Add now confirms Cart checkout, Cart remove, and Settings sign-out. Choose Cancel or tap outside/Android Back to dismiss; confirm acts once. Cart network failures show a concise inline error without losing draft purchases.
+- **History** opens compact purchase summaries and expands product rows only when tapped; this avoids an entire page of permanently expanded carts.
+- Home, Cart, Settings, Budget and shared cards use smaller margins while preserving accessible tap sizes. The Add wizard stays photo-first with a sticky save button.
+- Technical provider and early-access messages have been removed from routine shopping screens where they provide no useful action.
+
+### Android acceptance checklist
+
+1. In Expo Go, open all five tabs. Confirm icons render as consistent line icons (no missing-font squares) in dark and light modes. Open Home, Add, Cart, History and Settings after a cold restart.
+2. Check Home and Cart on a small phone: labels should remain readable, no sideways clipping of peso totals, and fewer unnecessary vertical cards.
+3. In Cart, tap Remove, then Cancel/outside/Back and verify the item stays. Confirm Remove and verify exactly the selected cart item disappears. Check +- quantity controls after changes.
+4. In Cart, Confirm checkout then Cancel; verify cart remains unchanged. Confirm once; History shows the new completed purchase, spending updates exactly once.
+5. In History, tap a purchase header to expand its item thumbnails/details and tap again to collapse. Cart and completed purchase photos remain correct.
+6. In Settings, test device/light/dark switching, Sign out cancellation and confirmation; user-specific history and images must remain isolated after switching accounts.
+7. In Budget, test invalid amount inline feedback, an allowed positive amount and the Back action.
+8. Regress Add: Camera/Gallery spinner over actual photo, fixed Add & scan next, Buy Again thumbnail and historical price confirmation, duplicate dialog, and manual entry.
+9. Test large text/Android Back and Voice Assistant screen-reader labels across dialogs and tabs.
+
+CI: npm install, npm run typecheck, npm run test:logic, npx expo export --platform android.
