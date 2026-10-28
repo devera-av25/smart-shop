@@ -62,12 +62,12 @@
 - [ ] Additional edge-case QA: repeated Camera/Gallery and manual entry, add-failure recovery and double-tap protection
 
 ### Priority 2 — Smart quantity and duplicate handling
-- [x] Offer Increase quantity for conservative exact-name/category/price cart matches (pending Android QA)
+- [x] Offer Increase quantity for conservative exact-name/category/price cart matches (Android QA passed)
 - [x] Let users choose Increase quantity or Add separately for matching items; same name with different price/category offers separate entry only
 - [x] Match complete normalized product name; pack sizes (115g ×6 vs 115g), volumes and variants never auto-merge
-- [x] Guard save and confirmation dialogs against rapid double taps (pending Android QA)
+- [x] Guard save and confirmation dialogs against rapid double taps (device acceptance reported)
 
-- [ ] Verify duplicate dialog choices, pack-price differences, failure recovery and quantity update in Expo Go
+- [x] Android acceptance confirmed by user: same-price quantity increase, different-price separate item, multipack distinction, and the remaining test scenarios passed
 
 ### Priority 3 — Reuse previously recognized products
 - [ ] Suggest saved name, category, and packaging from the user's own prior items
