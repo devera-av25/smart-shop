@@ -15,7 +15,7 @@ export default function CartScreen() {
   const ui = useUI();
   const { colors } = useAppTheme();
   const styles = makeStyles(colors);
-  const { cart, budgetMinor, spentMinor, estimatedMinor, changeQuantity, removeItem, completeCheckout, busy, loading, cloudMode, error } = useShop();
+  const { cart, budgetMinor, spentMinor, estimatedMinor, changeQuantity, removeItem, completeCheckout, activeTrip, busy, loading, cloudMode, error } = useShop();
   const budget = getBudgetGuidance(budgetMinor, spentMinor, estimatedMinor);
   const [dialog, setDialog] = useState<DialogConfig | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
@@ -81,7 +81,8 @@ export default function CartScreen() {
   return (
     <Screen>
       <Text style={ui.title}>My cart</Text>
-      <Text style={ui.subtitle}>Review products before checkout.</Text>
+      <Text style={ui.subtitle}>{activeTrip ? (activeTrip.name || 'Unnamed trip') + ' · Review before checkout. Multiple checkouts can belong to one trip.' : 'Start a trip to track planned shopping.'}</Text>
+      {!activeTrip && <PrimaryButton label="Start shopping trip" onPress={() => router.push('/trips')} />}
       {loading && <Text style={ui.subtitle}>Loading your cart…</Text>}
       {error && <Text style={{ color: colors.danger }}>{error}</Text>}
       {actionError && <Text accessibilityRole="alert" style={{ color: colors.danger }}>{actionError}</Text>}
@@ -106,7 +107,7 @@ export default function CartScreen() {
             </View>
           </>
         ) : (
-          <Pressable accessibilityRole="button" onPress={() => router.push('/budget')}>
+          <Pressable accessibilityRole="button" onPress={() => router.push('/trips')}>
             <View style={{ minHeight: 44, flexDirection: 'row', alignItems: 'center', gap: 6 }}>
               <Text style={styles.link}>Set spending limit</Text>
               <AppIcon name="arrow-up-right" color={colors.primaryDeep} size={16} />
@@ -115,7 +116,7 @@ export default function CartScreen() {
         )}
         {budget.status === 'over-budget' && (
           <Text accessibilityRole="alert" style={styles.warning}>
-            Your planned total exceeds the budget by {formatPhp(budget.overByMinor)}. You can still checkout.
+            Your planned total exceeds this trip's budget by {formatPhp(budget.overByMinor)}. You can still checkout.
           </Text>
         )}
         {budget.status === 'near-limit' && (
@@ -173,7 +174,7 @@ export default function CartScreen() {
         </Card>
       ))}
       <PrimaryButton label={checkingOut ? 'Completing checkout…' : 'Confirm checkout'}
-        disabled={cart.length === 0 || busy || loading || checkingOut || Boolean(error)} onPress={confirmCheckout} />
+        disabled={!activeTrip || cart.length === 0 || busy || loading || checkingOut || Boolean(error)} onPress={confirmCheckout} />
       <AppDialog value={dialog} onAction={runDialogAction} onDismiss={dismissDialog} />
     </Screen>
   );
