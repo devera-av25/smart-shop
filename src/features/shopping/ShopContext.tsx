@@ -22,7 +22,10 @@ export type Purchase = {
   purchasedAt: string;
   items: CartItem[];
   totalMinor: number;
+  tripId?: string;
 };
+
+export type ShoppingTrip = { id: string; name: string | null; budgetMinor: number; status: 'active' | 'completed' | 'cancelled'; createdAt: string; };
 
 type CartRow = {
   id: string;
@@ -36,6 +39,7 @@ type PurchaseRow = {
   id: string;
   purchased_at: string;
   total_minor: number;
+  trip_id: string;
   purchase_items: CartRow[];
 };
 type ItemDraft = Pick<CartItem, 'name' | 'category' | 'unitPriceMinor'> & { photo?: PhotoDraft | null; reusedImagePath?: string | null };
@@ -47,6 +51,12 @@ type ShopState = {
   error: string | null;
   refresh: () => Promise<void>;
   budgetMinor: number;
+  activeTrip: ShoppingTrip | null;
+  trips: ShoppingTrip[];
+  createTrip: (name: string | null, amount: number) => Promise<void>;
+  selectTrip: (id: string) => Promise<void>;
+  finishTrip: (id: string) => Promise<void>;
+  editTrip: (id: string, name: string | null, amount: number) => Promise<void>;
   cart: CartItem[];
   purchases: Purchase[];
   estimatedMinor: number;
@@ -85,9 +95,11 @@ export function ShopProvider({ children }: { children: ReactNode }) {
   currentUserRef.current = userId;
   const [budgetMinor, setBudget] = useState(supabaseConfigured ? 0 : 200000);
   const [cart, setCart] = useState<CartItem[]>(supabaseConfigured ? [] : sampleCart);
+  const demoCarts = useRef<Record<string, CartItem[]>>({ 'demo-trip': sampleCart });
   const [purchases, setPurchases] = useState<Purchase[]>([]);
   const [loadedForUserId, setLoadedForUserId] = useState<string | null>(null);
   const [tripId, setTripId] = useState<string | null>(null);
+  const [trips, setTrips] = useState<ShoppingTrip[]>(supabaseConfigured ? [] : [{ id: 'demo-trip', name: 'My shopping', budgetMinor: 200000, status: 'active', createdAt: new Date().toISOString() }]);
   const [loading, setLoading] = useState(supabaseConfigured);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -100,7 +112,9 @@ export function ShopProvider({ children }: { children: ReactNode }) {
   const visibleCart = ownerMatches ? cart : [];
   const visiblePurchases = ownerMatches ? purchases : [];
   const estimatedMinor = totalItemsMinor(visibleCart);
-  const spentMinor = visiblePurchases.reduce((sum, purchase) => sum + purchase.totalMinor, 0);
+  const visibleTrips = ownerMatches ? trips : [];
+  const activeTrip = visibleTrips.find((t) => t.id === (tripId ?? (!supabaseConfigured && trips.length === 1 && trips[0].status === 'active' ? 'demo-trip' : ''))) ?? null;
+  const spentMinor = visiblePurchases.filter((p) => p.tripId === activeTrip?.id).reduce((sum, p) => sum + p.totalMinor, 0);
 
   const refresh = useCallback(async () => {
     const client = supabase;
@@ -110,18 +124,17 @@ export function ShopProvider({ children }: { children: ReactNode }) {
     try {
       const ensured = await client.rpc('ensure_shopping_state');
       if (ensured.error) throw ensured.error;
-      if (!ensured.data) throw new Error('Could not start a shopping session');
-      const activeTripId: string = ensured.data;
+      const activeTripId: string | null = ensured.data;
 
-      const [budgetResult, cartResult, purchaseResult] = await Promise.all([
-        client.from('budgets').select('amount_minor').eq('user_id', userId).eq('scope', 'overall').single(),
+      const [tripsResult, cartResult, purchaseResult] = await Promise.all([
+        client.from('shopping_trips').select('id, name, budget_minor, status, created_at').eq('user_id', userId).order('created_at', { ascending: false }),
         client.from('cart_items').select('id, name, category, unit_price_minor, quantity, image_path')
-          .eq('user_id', userId).eq('trip_id', activeTripId).order('created_at', { ascending: true }),
+          .eq('user_id', userId).eq('trip_id', activeTripId ?? '').order('created_at', { ascending: true }),
         client.from('purchases').select(
-          'id, purchased_at, total_minor, purchase_items (id, name, category, quantity, unit_price_minor, image_path)'
+          'id, trip_id, purchased_at, total_minor, purchase_items (id, name, category, quantity, unit_price_minor, image_path)'
         ).eq('user_id', userId).order('purchased_at', { ascending: false }),
       ]);
-      if (budgetResult.error) throw budgetResult.error;
+      if (tripsResult.error) throw tripsResult.error;
       if (cartResult.error) throw cartResult.error;
       if (purchaseResult.error) throw purchaseResult.error;
 
@@ -130,13 +143,16 @@ export function ShopProvider({ children }: { children: ReactNode }) {
       const currentCart = (cartResult.data ?? []) as CartRow[];
       const historic = (purchaseResult.data ?? []) as PurchaseRow[];
 
+      const loadedTrips: ShoppingTrip[] = (tripsResult.data ?? []).map((t) => ({ id: t.id, name: t.name, budgetMinor: Number(t.budget_minor), status: t.status, createdAt: t.created_at }));
+      setTrips(loadedTrips);
       setTripId(activeTripId);
-      setBudget(Number(budgetResult.data.amount_minor));
+      setBudget(loadedTrips.find((t) => t.id === activeTripId)?.budgetMinor ?? 0);
       setCart(currentCart.map(toCartItem));
       setPurchases(historic.map((purchase) => ({
         id: purchase.id,
         purchasedAt: purchase.purchased_at,
         totalMinor: Number(purchase.total_minor),
+        tripId: purchase.trip_id,
         items: (purchase.purchase_items ?? []).map(toCartItem),
       })));
       setLoadedForUserId(userId);
@@ -157,6 +173,7 @@ export function ShopProvider({ children }: { children: ReactNode }) {
       setPurchases([]);
       setLoadedForUserId(null);
       setTripId(null);
+      setTrips([]);
       setLoading(false);
       setError(null);
       return;
@@ -176,25 +193,69 @@ export function ShopProvider({ children }: { children: ReactNode }) {
     }
   }
 
-  async function setBudgetMinor(value: number): Promise<void> {
-    if (!supabaseConfigured) { setBudget(value); return; }
-    const client = supabase;
-    if (!client || !userId) throw new Error('Please sign in');
+  async function createTrip(name: string | null, amount: number): Promise<void> {
+    if (!supabaseConfigured) {
+      const trip: ShoppingTrip = { id: nextId(), name: name?.trim() || null, budgetMinor: amount, status: 'active', createdAt: new Date().toISOString() };
+      setTrips((old) => [trip, ...old]); demoCarts.current[trip.id] = []; setTripId(trip.id); setBudget(amount); setCart([]); return;
+    }
+    if (!supabase || !userId) throw new Error('Please sign in');
     await write(async () => {
-      const { error: mutationError } = await client.from('budgets')
-        .update({ amount_minor: value }).eq('user_id', userId).eq('scope', 'overall');
-      if (mutationError) throw mutationError;
+      const { error } = await supabase!.rpc('create_shopping_trip', { p_budget_minor: amount, p_name: name?.trim() || null });
+      if (error) throw error;
       await refresh();
     });
+  }
+
+  async function selectTrip(id: string): Promise<void> {
+    if (!supabaseConfigured) { setTripId(id); setBudget(trips.find((t) => t.id === id)?.budgetMinor ?? 0); setCart(demoCarts.current[id] ?? []); return; }
+    if (!supabase || !userId) throw new Error('Please sign in');
+    await write(async () => {
+      const { error } = await supabase!.rpc('select_shopping_trip', { p_trip_id: id });
+      if (error) throw error;
+      await refresh();
+    });
+  }
+
+  async function editTrip(id: string, name: string | null, amount: number): Promise<void> {
+    if (!supabaseConfigured) {
+      setTrips((old) => old.map((t) => t.id === id ? { ...t, name: name?.trim() || null, budgetMinor: amount } : t));
+      if (tripId === id || (tripId === null && id === 'demo-trip')) setBudget(amount);
+      return;
+    }
+    if (!supabase || !userId) throw new Error('Please sign in');
+    await write(async () => {
+      const { error } = await supabase!.rpc('update_shopping_trip', { p_trip_id: id, p_name: name?.trim() || null, p_budget_minor: amount });
+      if (error) throw error;
+      await refresh();
+    });
+  }
+
+  async function finishTrip(id: string): Promise<void> {
+    if (!supabaseConfigured) {
+      setTrips((old) => old.map((t) => t.id === id ? { ...t, status: 'completed' } : t));
+      if ((tripId ?? 'demo-trip') === id) { setTripId(null); setBudget(0); setCart([]); }
+      return;
+    }
+    if (!supabase || !userId) throw new Error('Please sign in');
+    await write(async () => {
+      const { error } = await supabase!.rpc('finish_shopping_trip', { p_trip_id: id });
+      if (error) throw error;
+      await refresh();
+    });
+  }
+
+  async function setBudgetMinor(value: number): Promise<void> {
+    if (!activeTrip) throw new Error('Create a trip first');
+    await editTrip(activeTrip.id, activeTrip.name, value);
   }
 
   async function addItem(value: ItemDraft): Promise<void> {
     const { photo, reusedImagePath, ...draft } = value;
     if (!supabaseConfigured) {
-      setCart((previous) => [...previous, {
+      setCart((previous) => { const next = [...previous, {
         ...draft, quantity: 1, id: nextId(), localUri: photo?.uri ?? null,
         imagePath: !photo ? reusedImagePath ?? null : null,
-      }]);
+      }]; if (activeTrip) demoCarts.current[activeTrip.id] = next; return next; });
       return;
     }
     const client = supabase;
@@ -246,8 +307,8 @@ export function ShopProvider({ children }: { children: ReactNode }) {
     const quantity = Math.max(1, item.quantity + delta);
     if (quantity === item.quantity) return;
     if (!supabaseConfigured) {
-      setCart((previous) => previous.map((entry) => entry.id === id
-        ? { ...entry, quantity } : entry));
+      setCart((previous) => { const next = previous.map((entry) => entry.id === id
+        ? { ...entry, quantity } : entry); if (activeTrip) demoCarts.current[activeTrip.id] = next; return next; });
       return;
     }
     const client = supabase;
@@ -262,7 +323,7 @@ export function ShopProvider({ children }: { children: ReactNode }) {
 
   async function removeItem(id: string): Promise<void> {
     if (!supabaseConfigured) {
-      setCart((previous) => previous.filter((entry) => entry.id !== id));
+      setCart((previous) => { const next = previous.filter((entry) => entry.id !== id); if (activeTrip) demoCarts.current[activeTrip.id] = next; return next; });
       return;
     }
     const client = supabase;
@@ -276,14 +337,14 @@ export function ShopProvider({ children }: { children: ReactNode }) {
   }
 
   async function completeCheckout(): Promise<boolean> {
-    if (visibleCart.length === 0) return false;
+    if (!activeTrip || visibleCart.length === 0) return false;
     if (!supabaseConfigured) {
       const snapshot = cart.map((item) => ({ ...item }));
       setPurchases((previous) => [{
         id: nextId(), purchasedAt: new Date().toISOString(),
-        items: snapshot, totalMinor: totalItemsMinor(snapshot),
+        items: snapshot, totalMinor: totalItemsMinor(snapshot), tripId: activeTrip?.id,
       }, ...previous]);
-      setCart([]);
+      setCart([]); if (activeTrip) demoCarts.current[activeTrip.id] = [];
       return true;
     }
     const client = supabase;
@@ -299,6 +360,7 @@ export function ShopProvider({ children }: { children: ReactNode }) {
   const value: ShopState = {
     cloudMode: supabaseConfigured, loading, busy, error, refresh,
     budgetMinor: ownerMatches ? budgetMinor : 0,
+    activeTrip, trips: visibleTrips, createTrip, selectTrip, editTrip, finishTrip,
     cart: visibleCart, purchases: visiblePurchases, estimatedMinor, spentMinor,
     setBudgetMinor, addItem, changeQuantity, removeItem, completeCheckout,
   };
