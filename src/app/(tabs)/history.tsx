@@ -1,86 +1,43 @@
-import { useCallback, useRef, useState } from 'react';
+import { useCallback, useState } from 'react';
 import { useFocusEffect } from 'expo-router';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { AppIcon } from '@/components/AppIcon';
 import { LoadingPlaceholder, InlineLoader } from '@/components/LoadingStates';
+import { SwipeTripPage } from '@/components/SwipeTripPage';
 import { ProductPhoto } from '@/components/ProductPhoto';
-import { Card, PrimaryButton, Screen, SectionTitle, useUI } from '@/components/ui';
+import { Card, Screen, SectionTitle, useUI } from '@/components/ui';
 import { formatPhp } from '@/features/shopping/calculations';
-import { fetchReceiptPage, type Cursor, type Receipt } from '@/features/shopping/shopping-queries';
+import { useReceiptPager } from '@/features/shopping/useReceiptPager';
 import { useShop } from '@/features/shopping/ShopContext';
 import { useAuth } from '@/features/auth/AuthContext';
 import { useAppTheme } from '@/theme-provider';
 import { type Palette } from '@/theme';
-
-const PAGE_SIZE = 15;
 
 export default function HistoryScreen() {
   const ui = useUI();
   const { colors } = useAppTheme();
   const styles = makeStyles(colors);
   const { session } = useAuth();
-  const { purchases, cloudMode, loading } = useShop();
-  const [receipts, setReceipts] = useState<Receipt[]>([]);
-  const [next, setNext] = useState<Cursor | null>(null);
-  const [loadedUserId, setLoadedUserId] = useState<string | null>(null);
+  const { purchases, trips, cloudMode } = useShop();
+  const [focused, setFocused] = useState(false);
   const [expanded, setExpanded] = useState<string[]>([]);
-  const [listLoading, setListLoading] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  const requestId = useRef(0);
   const userId = session?.user.id ?? null;
-  const visibleReceipts = !cloudMode || (userId !== null && loadedUserId === userId) ? receipts : [];
-  const visibleNext = !cloudMode || loadedUserId === userId ? next : null;
 
   useFocusEffect(useCallback(() => {
-    let current = true;
-    const seq = ++requestId.current;
-    setExpanded([]);
-    setListLoading(true);
-    setError(null);
-    if (!cloudMode) {
-      setLoadedUserId(userId);
-      setReceipts(purchases.map((p) => ({
-        id: p.id, tripId: p.tripId || '', tripName: null,
-        purchasedAt: p.purchasedAt, amountMinor: p.totalMinor, matchedItems: p.items,
-      })));
-      setNext(null);
-      setListLoading(false);
-    } else if (userId) {
-      void fetchReceiptPage(null, 'all', null, null, PAGE_SIZE).then((page) => {
-        if (!current || requestId.current !== seq) return;
-        setReceipts(page.receipts);
-        setNext(page.next);
-        setLoadedUserId(userId);
-      }).catch((problem) => {
-        if (current && requestId.current === seq) {
-          setError(problem instanceof Error ? problem.message : 'Could not load history');
-        }
-      }).finally(() => {
-        if (current && requestId.current === seq) setListLoading(false);
-      });
-    } else {
-      setReceipts([]);
-      setNext(null);
-      setLoadedUserId(null);
-      setListLoading(false);
-    }
-    return () => { current = false; requestId.current++; };
-  }, [cloudMode, userId, purchases]));
+    setFocused(true);
+    return () => setFocused(false);
+  }, []));
 
-  async function loadMore() {
-    if (!visibleNext || listLoading || !cloudMode || loadedUserId !== userId) return;
-    const seq = requestId.current;
-    setListLoading(true);
-    try {
-      const page = await fetchReceiptPage(null, 'all', null, visibleNext, PAGE_SIZE);
-      if (requestId.current !== seq) return;
-      setReceipts((old) => [...old, ...page.receipts]);
-      setNext(page.next);
-    } catch (problem) {
-      if (requestId.current === seq) setError(problem instanceof Error ? problem.message : 'Could not load older purchases');
-    } finally {
-      if (requestId.current === seq) setListLoading(false);
-    }
+  const pager = useReceiptPager({
+    enabled: focused, userId, cloudMode, purchases, trips,
+  });
+  const visibleReceipts = pager.items;
+
+  function navigate(next: boolean) {
+    if (pager.loading) return;
+    setExpanded([]);
+    if (next) pager.nextPage();
+    else pager.previousPage();
   }
 
   function toggle(id: string) {
@@ -91,15 +48,26 @@ export default function HistoryScreen() {
   return (
     <Screen>
       <Text style={ui.title}>History</Text>
-      <Text style={ui.subtitle}>Confirmed checkouts · Most recent first · Load older purchases when needed</Text>
-      {(loading || listLoading) && visibleReceipts.length === 0 && !error && <LoadingPlaceholder variant="rows" rows={3} />}
-      {error && <Text accessibilityRole="alert" style={{ color: colors.danger }}>{error}</Text>}
-      {visibleReceipts.length === 0 && !listLoading && !loading && !error ? (
+      <Text style={ui.subtitle}>Confirmed checkouts · Most recent first · Five per page</Text>
+      {(!focused || (focused && !pager.ready && !pager.error && (!cloudMode || userId !== null))) &&
+        <LoadingPlaceholder variant="rows" rows={3} />}
+      {pager.error && <>
+        <Text accessibilityRole="alert" style={{ color: colors.danger }}>{pager.error}</Text>
+        <Pressable accessibilityRole="button" disabled={pager.loading} onPress={pager.retry}
+          style={{ paddingVertical: 8, alignSelf: 'flex-start' }}>
+          <Text style={{ color: colors.primaryDeep, fontWeight: '800' }}>Try again</Text>
+        </Pressable>
+      </>}
+      {pager.ready && visibleReceipts.length === 0 && !pager.loading && !pager.error ? (
         <Card>
           <SectionTitle>No purchases yet</SectionTitle>
           <Text style={ui.subtitle}>Your completed checkouts will appear here.</Text>
         </Card>
-      ) : visibleReceipts.map((purchase) => {
+      ) : (visibleReceipts.length > 0 || pager.hasPrevious) ? (
+        <SwipeTripPage page={pager.page} hasPrevious={pager.hasPrevious} hasNext={pager.hasNext}
+          loading={pager.loading} onPrevious={() => navigate(false)} onNext={() => navigate(true)}
+          itemLabel="checkouts">
+          {visibleReceipts.map((purchase) => {
         const isExpanded = expanded.includes(purchase.id);
         return (
           <Card key={purchase.id} style={styles.purchaseCard}>
@@ -140,10 +108,11 @@ export default function HistoryScreen() {
             )}
           </Card>
         );
-      })}
-      {visibleNext && <PrimaryButton label="Load older purchases" secondary
-        disabled={listLoading} onPress={() => { void loadMore(); }} />}
-      {listLoading && visibleReceipts.length > 0 && <InlineLoader label="Loading older checkouts" />}
+          })}
+        </SwipeTripPage>
+      ) : null}
+      {pager.loading && visibleReceipts.length > 0 &&
+        <InlineLoader label="Changing history page" />}
     </Screen>
   );
 }
