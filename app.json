@@ -1,0 +1,30 @@
+{
+  "expo": {
+    "name": "Smart Shop",
+    "slug": "smart-shop",
+    "scheme": "smartshop",
+    "version": "0.1.0",
+    "orientation": "portrait",
+    "userInterfaceStyle": "automatic",
+    "ios": {
+      "supportsTablet": true
+    },
+    "android": {
+      "edgeToEdgeEnabled": true
+    },
+    "plugins": [
+      "expo-router",
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "Let Smart Shop choose a product photo from your gallery.",
+          "cameraPermission": "Let Smart Shop photograph products for your shopping cart.",
+          "microphonePermission": false
+        }
+      ]
+    ],
+    "experiments": {
+      "typedRoutes": true
+    }
+  }
+}
