@@ -5,6 +5,7 @@ import { Card, PrimaryButton, Screen, SectionTitle, useUI } from '@/components/u
 import { formatPhp, parsePhpToMinor } from '@/features/shopping/calculations';
 import { useTripPager } from '@/features/shopping/useTripPager';
 import { SwipeTripPage } from '@/components/SwipeTripPage';
+import { LoadingPlaceholder } from '@/components/LoadingStates';
 import { useShop } from '@/features/shopping/ShopContext';
 import { useAuth } from '@/features/auth/AuthContext';
 import { useAppTheme } from '@/theme-provider';
@@ -110,7 +111,7 @@ export default function TripsScreen() {
           </Pressable>
         ))}
       </View>
-      {listBusy && <Text style={ui.subtitle}>Loading five trips…</Text>}
+      {listBusy && <LoadingPlaceholder variant="rows" rows={3} />}
       {pager.error && <>
         <Text accessibilityRole="alert" style={{ color: colors.danger }}>{pager.error}</Text>
         <Pressable accessibilityRole="button" onPress={pager.retry} disabled={pager.loading}>
