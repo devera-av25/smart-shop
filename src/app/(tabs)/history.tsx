@@ -2,6 +2,7 @@ import { useCallback, useRef, useState } from 'react';
 import { useFocusEffect } from 'expo-router';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { AppIcon } from '@/components/AppIcon';
+import { LoadingPlaceholder, InlineLoader } from '@/components/LoadingStates';
 import { ProductPhoto } from '@/components/ProductPhoto';
 import { Card, PrimaryButton, Screen, SectionTitle, useUI } from '@/components/ui';
 import { formatPhp } from '@/features/shopping/calculations';
@@ -91,9 +92,9 @@ export default function HistoryScreen() {
     <Screen>
       <Text style={ui.title}>History</Text>
       <Text style={ui.subtitle}>Confirmed checkouts · Most recent first · Load older purchases when needed</Text>
-      {(loading || listLoading) && visibleReceipts.length === 0 && <Text style={ui.subtitle}>Loading your purchases…</Text>}
+      {(loading || listLoading) && visibleReceipts.length === 0 && !error && <LoadingPlaceholder variant="rows" rows={3} />}
       {error && <Text accessibilityRole="alert" style={{ color: colors.danger }}>{error}</Text>}
-      {receipts.length === 0 && !listLoading && !loading && !error ? (
+      {visibleReceipts.length === 0 && !listLoading && !loading && !error ? (
         <Card>
           <SectionTitle>No purchases yet</SectionTitle>
           <Text style={ui.subtitle}>Your completed checkouts will appear here.</Text>
@@ -140,9 +141,9 @@ export default function HistoryScreen() {
           </Card>
         );
       })}
-      {visibleNext && <PrimaryButton label={listLoading ? 'Loading…' : 'Load older purchases'} secondary
+      {visibleNext && <PrimaryButton label="Load older purchases" secondary
         disabled={listLoading} onPress={() => { void loadMore(); }} />}
-      {listLoading && visibleReceipts.length > 0 && <Text style={ui.subtitle}>Loading more checkouts…</Text>}
+      {listLoading && visibleReceipts.length > 0 && <InlineLoader label="Loading older checkouts" />}
     </Screen>
   );
 }
