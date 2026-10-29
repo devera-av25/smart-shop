@@ -10,6 +10,7 @@ entire histories on the phone.
 | --- | --- | --- |
 | Initial account hydration | Every trip, every purchase with all nested items | One selected trip, its cart, latest 40 purchase snapshots for Buy Again, two current-trip receipts, one database-computed actual total |
 | Home | Repeatedly sums all downloaded receipts | Uses the total RPC for current trip and two recent active-trip purchases |
+| Cart updates | Each add, quantity edit and remove reloaded all recent purchase snapshots | Add/update/delete return or update just the affected cart rows; full account refresh remains for checkout/trip switches |
 | Insights | Scans entire downloaded history and renders all trip chips | Database-side amount/category/product/trend aggregation; filters by trip and 7/30/90-day/All periods; 3 initial receipt drills + cursor pages |
 | Trip picker and manager | All trips in a large horizontal filter and unbounded cards | Searchable trip list, status filter, deterministic created_at+id cursor pages (12–15 trips) |
 | History | Renders entire downloaded purchase history | 15 most recent receipts; stable purchased_at+id cursor with manual Load older |
@@ -21,7 +22,11 @@ Database migration history:
 
 The reporting functions run as **SECURITY INVOKER**, require a signed-in user, respect
 existing RLS and enforce page-size limits; their outputs contain no data from other accounts.
-Original product photos, receipts and trip history remain in place. No destructive data
+Original product photos, receipts and trip history remain in place.
+After the indexing migration, Supabase performance advisors no longer report unindexed
+foreign keys. With only a handful of real rows, new indexes may remain marked unused;
+this is expected until larger queries are measured. Existing SECURITY DEFINER workflows
+and leaked-password policy advisories were not changed during this reporting optimization. No destructive data
 migration or reset is required.
 
 ## Consistency contract
