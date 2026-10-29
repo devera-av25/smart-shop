@@ -2,6 +2,7 @@ import { router } from 'expo-router';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { ProductPhoto } from '@/components/ProductPhoto';
 import { AppIcon } from '@/components/AppIcon';
+import { LoadingPlaceholder, InlineLoader } from '@/components/LoadingStates';
 import { BrandMark, Card, PrimaryButton, ProgressBar, Screen, SectionTitle, useUI } from '@/components/ui';
 import { formatPhp, percentageUsed } from '@/features/shopping/calculations';
 import { getBudgetGuidance } from '@/features/shopping/budget-guidance';
@@ -13,7 +14,7 @@ export default function HomeScreen() {
   const ui = useUI();
   const { colors } = useAppTheme();
   const styles = makeStyles(colors);
-  const { budgetMinor, spentMinor, estimatedMinor, cart, recentTripPurchases, activeTrip, cloudMode, loading, error, refresh } = useShop();
+  const { budgetMinor, spentMinor, estimatedMinor, cart, recentTripPurchases, activeTrip, cloudMode, loading, refreshing, ready, error, refresh } = useShop();
   const budget = getBudgetGuidance(budgetMinor, spentMinor, estimatedMinor);
   const actualRemaining = budget.actualRemainingMinor;
   const projectedRemaining = budget.projectedRemainingMinor;
@@ -30,6 +31,7 @@ export default function HomeScreen() {
             <Text style={styles.brandTag}>BETTER BUDGETS, BETTER BUYS.</Text>
           </View>
         </View>
+        {refreshing && <InlineLoader label="Refreshing your budget" />}
         <Pressable accessibilityRole="button" accessibilityLabel="Appearance settings" onPress={() => router.push('/settings')}
           style={styles.settingsButton}>
           <AppIcon name="settings-2" size={21} color={colors.primary} />
@@ -37,12 +39,15 @@ export default function HomeScreen() {
       </View>
 
       <Text style={[ui.title, { fontSize: 27 }]}>Your spending</Text>
+      {!ready ? (error ? <Card>
+        <Text style={{ color: colors.danger, fontWeight: '800' }}>Couldn't load shopping data</Text>
+        <PrimaryButton label="Try again" secondary onPress={() => { void refresh(); }} />
+      </Card> : <LoadingPlaceholder variant="home" />) : <>
       <Pressable accessibilityRole="button" onPress={() => router.push('/trips')} style={{ backgroundColor: colors.surface, borderColor: colors.border, borderWidth: 1, padding: 13, borderRadius: 16, gap: 3 }}>
         <Text style={{ color: colors.primaryDeep, fontWeight: '800' }}>{activeTrip?.name || (activeTrip ? 'Unnamed shopping trip' : 'No active trip')}  ↗</Text>
         <Text style={ui.label}>Manage budgets, occasions and shopping trips</Text>
       </Pressable>
 
-      {loading && <Card><Text style={ui.subtitle}>Loading your shopping data…</Text></Card>}
       {error && <Card>
         <Text style={{ color: colors.danger, fontWeight: '800' }}>Couldn't load shopping data</Text>
         <Text style={ui.subtitle}>Check your connection and try again.</Text>
@@ -162,6 +167,7 @@ export default function HomeScreen() {
       ))}
 
       <Text style={styles.footer}>Recent checkouts for this trip. See History for all your trips.</Text>
+      </>}
     </Screen>
   );
 }
