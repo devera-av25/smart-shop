@@ -62,6 +62,7 @@ export default function InsightsScreen() {
   const [chosenTripOwner, setChosenTripOwner] = useState<string | null>(null);
   const [reloadKey, setReloadKey] = useState(0);
   const requestId = useRef(0);
+  const tripRequestId = useRef(0);
 
   useFocusEffect(useCallback(() => {
     setReloadKey((value) => value + 1);
@@ -78,7 +79,9 @@ export default function InsightsScreen() {
   const ownsReport = !cloudMode || (userId !== null && reportKey === currentReportKey);
   const visibleReceipts = ownsReport ? receipts : [];
   const visibleReceiptNext = ownsReport ? receiptsNext : null;
-  const visibleTripRows = !cloudMode || (userId !== null && tripLoadedUser === userId) ? tripRows : [];
+  const ownsTripRows = !cloudMode || (userId !== null && tripLoadedUser === userId);
+  const visibleTripRows = ownsTripRows ? tripRows : [];
+  const visibleTripNext = ownsTripRows ? tripNext : null;
   const lifetimeSpent = effectiveScope === 'current' ? spentMinor :
     effectiveScope === 'selected' ? chosenTrip?.spentMinor ?? 0 : 0;
   const lifetimeRemaining = (selectedTrip?.budgetMinor ?? 0) - lifetimeSpent;
@@ -138,6 +141,7 @@ export default function InsightsScreen() {
   useEffect(() => {
     if (!pickerOpen) return;
     let alive = true;
+    const seq = ++tripRequestId.current;
     setTripBusy(true);
     if (!cloudMode) {
       const matching = trips.filter((t) =>
@@ -152,26 +156,28 @@ export default function InsightsScreen() {
       setTripBusy(false);
     } else if (userId) {
       void fetchTripPage(tripSearch, tripStatus, null, 12).then((page) => {
-        if (!alive) return;
+        if (!alive || seq !== tripRequestId.current) return;
         setTripRows(page.trips); setTripNext(page.next);
         setTripLoadedUser(userId);
-      }).catch(() => { if (alive) setOverviewError('Could not search trips. Try again.'); })
-        .finally(() => { if (alive) setTripBusy(false); });
+      }).catch(() => { if (alive && seq === tripRequestId.current) setOverviewError('Could not search trips. Try again.'); })
+        .finally(() => { if (alive && seq === tripRequestId.current) setTripBusy(false); });
     } else {
       setTripRows([]); setTripLoadedUser(null); setTripBusy(false);
     }
-    return () => { alive = false; };
+    return () => { alive = false; tripRequestId.current++; };
   }, [pickerOpen, tripSearch, tripStatus, userId, cloudMode, trips, purchases]);
 
   async function moreTrips() {
-    if (!tripNext || tripBusy || !cloudMode || tripLoadedUser !== userId) return;
+    if (!visibleTripNext || tripBusy || !cloudMode || tripLoadedUser !== userId) return;
+    const seq = tripRequestId.current;
     setTripBusy(true);
     try {
-      const page = await fetchTripPage(tripSearch, tripStatus, tripNext, 12);
+      const page = await fetchTripPage(tripSearch, tripStatus, visibleTripNext, 12);
+      if (seq !== tripRequestId.current) return;
       setTripRows((prev) => [...prev, ...page.trips]);
       setTripNext(page.next);
-    } catch { setOverviewError('Could not load more trips.'); }
-    finally { setTripBusy(false); }
+    } catch { if (seq === tripRequestId.current) setOverviewError('Could not load more trips.'); }
+    finally { if (seq === tripRequestId.current) setTripBusy(false); }
   }
 
   async function moreReceipts() {
@@ -289,7 +295,7 @@ export default function InsightsScreen() {
               <AppIcon name="chevron-right" color={colors.primary} size={16} />
             </Pressable>
           ))}
-          {tripNext && <Pressable accessibilityRole="button" onPress={() => { void moreTrips(); }}
+          {visibleTripNext && <Pressable accessibilityRole="button" onPress={() => { void moreTrips(); }}
             disabled={tripBusy}><Text style={styles.link}>Load more trips</Text></Pressable>}
         </Card>}
         <View style={styles.periodRow}>
