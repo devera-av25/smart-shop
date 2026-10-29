@@ -24,9 +24,13 @@ export default function TripsScreen() {
   const [status, setStatus] = useState<'all' | 'active' | 'completed'>('all');
   const [results, setResults] = useState<TripSummary[]>([]);
   const [next, setNext] = useState<Cursor | null>(null);
+  const [loadedUserId, setLoadedUserId] = useState<string | null>(null);
   const [listBusy, setListBusy] = useState(false);
   const runId = useRef(0);
   const userId = session?.user.id ?? null;
+  const ownsResults = !cloudMode || (userId !== null && loadedUserId === userId);
+  const visibleResults = ownsResults ? results : [];
+  const visibleNext = ownsResults ? next : null;
 
   useFocusEffect(useCallback(() => {
     let current = true;
@@ -36,6 +40,7 @@ export default function TripsScreen() {
     if (!cloudMode) {
       const values = trips.filter((t) => (status === 'all' || t.status === status) &&
         (!search || (t.name || '').toLowerCase().includes(search.toLowerCase())));
+      setLoadedUserId(userId);
       setResults(values.map((t) => ({
         ...t, spentMinor: purchases.filter((p) => p.tripId === t.id)
           .reduce((sum, p) => sum + p.totalMinor, 0),
@@ -48,6 +53,7 @@ export default function TripsScreen() {
         if (!current || request !== runId.current) return;
         setResults(page.trips);
         setNext(page.next);
+        setLoadedUserId(userId);
       }).catch((problem) => {
         if (current && request === runId.current) {
           setError(problem instanceof Error ? problem.message : 'Could not load trips');
@@ -58,17 +64,18 @@ export default function TripsScreen() {
     } else {
       setResults([]);
       setNext(null);
+      setLoadedUserId(null);
       setListBusy(false);
     }
     return () => { current = false; runId.current++; };
   }, [cloudMode, userId, activeTrip?.id, search, status, trips, purchases]));
 
   async function more() {
-    if (!next || listBusy || !cloudMode) return;
+    if (!visibleNext || listBusy || !cloudMode || !ownsResults) return;
     const current = runId.current;
     setListBusy(true);
     try {
-      const page = await fetchTripPage(search, status, next, PAGE_SIZE);
+      const page = await fetchTripPage(search, status, visibleNext, PAGE_SIZE);
       if (current !== runId.current) return;
       setResults((old) => [...old, ...page.trips]);
       setNext(page.next);
@@ -154,9 +161,9 @@ export default function TripsScreen() {
           </Pressable>
         ))}
       </View>
-      {listBusy && results.length === 0 && <Text style={ui.subtitle}>Loading saved trips…</Text>}
+      {listBusy && visibleResults.length === 0 && <Text style={ui.subtitle}>Loading saved trips…</Text>}
       {!listBusy && results.length === 0 && <Card><Text style={ui.subtitle}>No matching trips. Try another search or start a new budget.</Text></Card>}
-      {results.map((trip) => {
+      {visibleResults.map((trip) => {
         const selected = activeTrip?.id === trip.id;
         return <Card key={trip.id}>
           <View style={ui.row}>
@@ -173,7 +180,7 @@ export default function TripsScreen() {
             onPress={() => { void choose(trip.id); }} />}
         </Card>;
       })}
-      {next && <PrimaryButton label={listBusy ? 'Loading…' : 'Load more trips'} secondary disabled={listBusy}
+      {visibleNext && <PrimaryButton label={listBusy ? 'Loading…' : 'Load more trips'} secondary disabled={listBusy}
         onPress={() => { void more(); }} />}
     </Screen>
   );
