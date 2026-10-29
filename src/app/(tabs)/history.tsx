@@ -49,7 +49,7 @@ export default function HistoryScreen() {
     <Screen>
       <Text style={ui.title}>History</Text>
       <Text style={ui.subtitle}>Confirmed checkouts · Most recent first · Five per page</Text>
-      {(!focused || (pager.loading && visibleReceipts.length === 0)) &&
+      {(!focused || (focused && !pager.ready && !pager.error && (!cloudMode || userId !== null))) &&
         <LoadingPlaceholder variant="rows" rows={3} />}
       {pager.error && <>
         <Text accessibilityRole="alert" style={{ color: colors.danger }}>{pager.error}</Text>
@@ -58,7 +58,7 @@ export default function HistoryScreen() {
           <Text style={{ color: colors.primaryDeep, fontWeight: '800' }}>Try again</Text>
         </Pressable>
       </>}
-      {focused && visibleReceipts.length === 0 && !pager.loading && !pager.error ? (
+      {pager.ready && visibleReceipts.length === 0 && !pager.loading && !pager.error ? (
         <Card>
           <SectionTitle>No purchases yet</SectionTitle>
           <Text style={ui.subtitle}>Your completed checkouts will appear here.</Text>
