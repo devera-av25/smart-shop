@@ -47,6 +47,8 @@ type ItemDraft = Pick<CartItem, 'name' | 'category' | 'unitPriceMinor'> & { phot
 type ShopState = {
   cloudMode: boolean;
   loading: boolean;
+  refreshing: boolean;
+  ready: boolean;
   busy: boolean;
   error: string | null;
   refresh: () => Promise<void>;
@@ -101,9 +103,11 @@ export function ShopProvider({ children }: { children: ReactNode }) {
   const [recentTripPurchases, setRecentTripPurchases] = useState<Purchase[]>([]);
   const [activeSpentMinor, setActiveSpentMinor] = useState(0);
   const [loadedForUserId, setLoadedForUserId] = useState<string | null>(null);
+  const loadedForUserIdRef = useRef<string | null>(null);
   const [tripId, setTripId] = useState<string | null>(null);
   const [trips, setTrips] = useState<ShoppingTrip[]>(supabaseConfigured ? [] : [{ id: 'demo-trip', name: 'My shopping', budgetMinor: 200000, status: 'active', createdAt: new Date().toISOString() }]);
   const [loading, setLoading] = useState(supabaseConfigured);
+  const [refreshing, setRefreshing] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const busyRef = useRef(false);
@@ -112,6 +116,7 @@ export function ShopProvider({ children }: { children: ReactNode }) {
   // sign-in or account switch. This prevents one account's history/cart from
   // appearing briefly for another user while Supabase reloads owner-scoped data.
   const ownerMatches = !supabaseConfigured || (Boolean(userId) && loadedForUserId === userId);
+  const ready = Boolean(ownerMatches);
   const visibleCart = ownerMatches && (supabaseConfigured ? Boolean(tripId) : true) ? cart : [];
   const visiblePurchases = ownerMatches ? purchases : [];
   const visibleTripPurchases = ownerMatches ? recentTripPurchases : [];
@@ -123,7 +128,8 @@ export function ShopProvider({ children }: { children: ReactNode }) {
   const refresh = useCallback(async () => {
     const client = supabase;
     if (!client || !userId) return;
-    setLoading(true);
+    if (loadedForUserIdRef.current === userId) setRefreshing(true);
+    else setLoading(true);
     setError(null);
     try {
       const ensured = await client.rpc('ensure_shopping_state');
@@ -178,13 +184,17 @@ export function ShopProvider({ children }: { children: ReactNode }) {
       setCart(((cartResult.data ?? []) as CartRow[]).map(toCartItem));
       setPurchases(((purchaseResult.data ?? []) as PurchaseRow[]).map(toPurchase));
       setRecentTripPurchases(((tripRecentResult.data ?? []) as PurchaseRow[]).map(toPurchase));
+      loadedForUserIdRef.current = userId;
       setLoadedForUserId(userId);
     } catch (problem) {
       if (currentUserRef.current === userId) {
         setError(problem instanceof Error ? problem.message : 'Failed to load shopping data');
       }
     } finally {
-      if (currentUserRef.current === userId) setLoading(false);
+      if (currentUserRef.current === userId) {
+        setLoading(false);
+        setRefreshing(false);
+      }
     }
   }, [userId]);
 
@@ -196,10 +206,12 @@ export function ShopProvider({ children }: { children: ReactNode }) {
       setPurchases([]);
       setRecentTripPurchases([]);
       setActiveSpentMinor(0);
+      loadedForUserIdRef.current = null;
       setLoadedForUserId(null);
       setTripId(null);
       setTrips([]);
       setLoading(false);
+      setRefreshing(false);
       setError(null);
       return;
     }
@@ -411,7 +423,7 @@ export function ShopProvider({ children }: { children: ReactNode }) {
   }
 
   const value: ShopState = {
-    cloudMode: supabaseConfigured, loading, busy, error, refresh,
+    cloudMode: supabaseConfigured, loading, refreshing, ready, busy, error, refresh,
     budgetMinor: ownerMatches ? budgetMinor : 0,
     activeTrip, trips: visibleTrips, createTrip, selectTrip, editTrip, finishTrip,
     cart: visibleCart, purchases: visiblePurchases, recentTripPurchases: visibleTripPurchases, estimatedMinor, spentMinor,
