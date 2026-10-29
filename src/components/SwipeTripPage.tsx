@@ -1,6 +1,7 @@
 import { useMemo, type ReactNode } from 'react';
 import { PanResponder, Pressable, StyleSheet, Text, View } from 'react-native';
 import { AppIcon } from '@/components/AppIcon';
+import { shouldCaptureTripSwipe, tripSwipeDirection } from '@/features/shopping/trip-pagination';
 import { useAppTheme } from '@/theme-provider';
 
 type Props = {
@@ -23,11 +24,12 @@ export function SwipeTripPage({
     onStartShouldSetPanResponder: () => false,
     onMoveShouldSetPanResponder: (_event, gesture) =>
       !loading && (hasPrevious || hasNext) &&
-      Math.abs(gesture.dx) > 22 && Math.abs(gesture.dx) > 1.7 * Math.abs(gesture.dy),
+      shouldCaptureTripSwipe(gesture.dx, gesture.dy),
     onPanResponderRelease: (_event, gesture) => {
-      if (loading || Math.abs(gesture.dy) > Math.abs(gesture.dx)) return;
-      if (gesture.dx < -65 && hasNext) onNext();
-      else if (gesture.dx > 65 && hasPrevious) onPrevious();
+      if (loading) return;
+      const direction = tripSwipeDirection(gesture.dx, gesture.dy);
+      if (direction === 'next' && hasNext) onNext();
+      else if (direction === 'previous' && hasPrevious) onPrevious();
     },
     onPanResponderTerminationRequest: () => true,
   }), [loading, hasPrevious, hasNext, onNext, onPrevious]);
