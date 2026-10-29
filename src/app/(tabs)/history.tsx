@@ -1,19 +1,80 @@
-import { useState } from 'react';
+import { useCallback, useRef, useState } from 'react';
+import { useFocusEffect } from 'expo-router';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { AppIcon } from '@/components/AppIcon';
 import { ProductPhoto } from '@/components/ProductPhoto';
-import { Card, Screen, SectionTitle, useUI } from '@/components/ui';
+import { Card, PrimaryButton, Screen, SectionTitle, useUI } from '@/components/ui';
 import { formatPhp } from '@/features/shopping/calculations';
+import { fetchReceiptPage, type Cursor, type Receipt } from '@/features/shopping/shopping-queries';
 import { useShop } from '@/features/shopping/ShopContext';
+import { useAuth } from '@/features/auth/AuthContext';
 import { useAppTheme } from '@/theme-provider';
 import { type Palette } from '@/theme';
+
+const PAGE_SIZE = 15;
 
 export default function HistoryScreen() {
   const ui = useUI();
   const { colors } = useAppTheme();
   const styles = makeStyles(colors);
-  const { purchases, trips, loading, error } = useShop();
+  const { session } = useAuth();
+  const { purchases, cloudMode, loading } = useShop();
+  const [receipts, setReceipts] = useState<Receipt[]>([]);
+  const [next, setNext] = useState<Cursor | null>(null);
   const [expanded, setExpanded] = useState<string[]>([]);
+  const [listLoading, setListLoading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const requestId = useRef(0);
+  const userId = session?.user.id ?? null;
+
+  useFocusEffect(useCallback(() => {
+    let current = true;
+    const seq = ++requestId.current;
+    setExpanded([]);
+    setListLoading(true);
+    setError(null);
+    if (!cloudMode) {
+      setReceipts(purchases.map((p) => ({
+        id: p.id, tripId: p.tripId || '', tripName: null,
+        purchasedAt: p.purchasedAt, amountMinor: p.totalMinor, matchedItems: p.items,
+      })));
+      setNext(null);
+      setListLoading(false);
+    } else if (userId) {
+      void fetchReceiptPage(null, 'all', null, null, PAGE_SIZE).then((page) => {
+        if (!current || requestId.current !== seq) return;
+        setReceipts(page.receipts);
+        setNext(page.next);
+      }).catch((problem) => {
+        if (current && requestId.current === seq) {
+          setError(problem instanceof Error ? problem.message : 'Could not load history');
+        }
+      }).finally(() => {
+        if (current && requestId.current === seq) setListLoading(false);
+      });
+    } else {
+      setReceipts([]);
+      setNext(null);
+      setListLoading(false);
+    }
+    return () => { current = false; requestId.current++; };
+  }, [cloudMode, userId, purchases]));
+
+  async function loadMore() {
+    if (!next || listLoading || !cloudMode) return;
+    const seq = requestId.current;
+    setListLoading(true);
+    try {
+      const page = await fetchReceiptPage(null, 'all', null, next, PAGE_SIZE);
+      if (requestId.current !== seq) return;
+      setReceipts((old) => [...old, ...page.receipts]);
+      setNext(page.next);
+    } catch (problem) {
+      if (requestId.current === seq) setError(problem instanceof Error ? problem.message : 'Could not load older purchases');
+    } finally {
+      if (requestId.current === seq) setListLoading(false);
+    }
+  }
 
   function toggle(id: string) {
     setExpanded((current) => current.includes(id)
@@ -23,15 +84,15 @@ export default function HistoryScreen() {
   return (
     <Screen>
       <Text style={ui.title}>History</Text>
-      <Text style={ui.subtitle}>Completed shopping trips · {purchases.length}</Text>
-      {loading && <Text style={ui.subtitle}>Loading your purchases…</Text>}
-      {error && <Text style={{ color: colors.danger }}>{error}</Text>}
-      {purchases.length === 0 && !loading && !error ? (
+      <Text style={ui.subtitle}>Confirmed checkouts · Most recent first · Load older purchases when needed</Text>
+      {(loading || listLoading) && receipts.length === 0 && <Text style={ui.subtitle}>Loading your purchases…</Text>}
+      {error && <Text accessibilityRole="alert" style={{ color: colors.danger }}>{error}</Text>}
+      {receipts.length === 0 && !listLoading && !loading && !error ? (
         <Card>
           <SectionTitle>No purchases yet</SectionTitle>
-          <Text style={ui.subtitle}>Your completed shopping trips will appear here.</Text>
+          <Text style={ui.subtitle}>Your completed checkouts will appear here.</Text>
         </Card>
-      ) : purchases.map((purchase) => {
+      ) : receipts.map((purchase) => {
         const isExpanded = expanded.includes(purchase.id);
         return (
           <Card key={purchase.id} style={styles.purchaseCard}>
@@ -46,16 +107,18 @@ export default function HistoryScreen() {
               <View style={{ flex: 1, gap: 3 }}>
                 <Text style={styles.date}>{new Date(purchase.purchasedAt).toLocaleDateString('en-PH',
                   { year: 'numeric', month: 'short', day: 'numeric' })}</Text>
-                <Text style={ui.label}>{trips.find((t) => t.id === purchase.tripId)?.name || 'Unnamed trip'} · {purchase.items.length} products</Text>
+                <Text style={ui.label} numberOfLines={1}>
+                  {purchase.tripName || 'Unnamed trip'} · {purchase.matchedItems.length} products
+                </Text>
               </View>
               <View style={{ alignItems: 'flex-end', gap: 4 }}>
-                <Text style={styles.total}>{formatPhp(purchase.totalMinor)}</Text>
+                <Text style={styles.total}>{formatPhp(purchase.amountMinor)}</Text>
                 <AppIcon name={isExpanded ? 'chevron-up' : 'chevron-down'} size={18} color={colors.muted} />
               </View>
             </Pressable>
             {isExpanded && (
               <View style={[styles.itemList, { borderTopColor: colors.border }]}>
-                {purchase.items.map((item) => (
+                {purchase.matchedItems.map((item) => (
                   <View style={[styles.item, { borderBottomColor: colors.border }]} key={item.id}>
                     <ProductPhoto imagePath={item.imagePath} localUri={item.localUri}
                       label={item.name} size={45} />
@@ -71,6 +134,9 @@ export default function HistoryScreen() {
           </Card>
         );
       })}
+      {next && <PrimaryButton label={listLoading ? 'Loading…' : 'Load older purchases'} secondary
+        disabled={listLoading} onPress={() => { void loadMore(); }} />}
+      {listLoading && receipts.length > 0 && <Text style={ui.subtitle}>Loading more checkouts…</Text>}
     </Screen>
   );
 }
