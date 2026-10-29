@@ -6,7 +6,7 @@ create extension if not exists pg_trgm with schema extensions;
 create index if not exists shopping_trips_owner_cursor_idx
   on public.shopping_trips(user_id, created_at desc, id desc);
 create index if not exists shopping_trips_name_trgm_idx
-  on public.shopping_trips using gin (lower(name) gin_trgm_ops);
+  on public.shopping_trips using gin (lower(name) extensions.gin_trgm_ops);
 create index if not exists purchases_owner_cursor_idx
   on public.purchases(user_id, purchased_at desc, id desc);
 create index if not exists purchases_trip_cursor_idx
@@ -147,7 +147,7 @@ begin
     (select coalesce(sum(amount_minor),0)::bigint from chosen where amount_minor>0),
     (select count(*) from chosen where amount_minor>0),
     (select coalesce(jsonb_agg(jsonb_build_object('name',category,'amountMinor',amount,'share',
-       case when sum(amount) over ()>0 then amount::numeric / sum(amount) over () else 0 end)
+       case when (select sum(g.amount) from grouped_categories g)>0 then amount::numeric / (select sum(g.amount) from grouped_categories g) else 0 end)
        order by amount desc,category), '[]'::jsonb) from grouped_categories),
     (select coalesce(jsonb_agg(jsonb_build_object('key',lower(product_name)||'|'||lower(category),
        'name',product_name,'category',category,'amountMinor',amount,'quantity',qty)
