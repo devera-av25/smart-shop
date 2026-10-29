@@ -10,7 +10,8 @@ import { useAppTheme } from '@/theme-provider';
 export default function BudgetScreen() {
   const ui = useUI();
   const { colors } = useAppTheme();
-  const { budgetMinor, setBudgetMinor, busy, loading } = useShop();
+  const { budgetMinor, activeTrip, editTrip, busy, loading } = useShop();
+  const [name, setName] = useState(activeTrip?.name ?? '');
   const [amount, setAmount] = useState((budgetMinor / 100).toFixed(2));
   const [validationError, setValidationError] = useState<string | null>(null);
 
@@ -22,7 +23,8 @@ export default function BudgetScreen() {
     }
     setValidationError(null);
     try {
-      await setBudgetMinor(parsed);
+      if (!activeTrip) throw new Error('No active trip');
+      await editTrip(activeTrip.id, name.trim() || null, parsed);
       router.back();
     } catch (problem) {
       setValidationError('Could not save your budget. Check your connection and try again.');
@@ -39,7 +41,9 @@ export default function BudgetScreen() {
       <Text style={ui.title}>Spending limit</Text>
       <Text style={ui.subtitle}>Choose a limit that works for your shopping.</Text>
       <Card>
-        <SectionTitle>Overall budget</SectionTitle>
+        <SectionTitle>{activeTrip?.name || 'Current trip'} budget</SectionTitle>
+        <Text style={ui.label}>Trip or occasion (optional)</Text>
+        <TextInput style={ui.input} value={name} maxLength={80} onChangeText={setName} placeholder="Unnamed trip" placeholderTextColor={colors.muted} />
         <Text style={ui.label}>Budget amount (₱)</Text>
         <TextInput
           accessibilityLabel="Budget amount in Philippine pesos"
@@ -54,7 +58,7 @@ export default function BudgetScreen() {
           <Text style={ui.value}>{formatPhp(budgetMinor)}</Text>
         </View>
         {validationError && <Text accessibilityRole="alert" style={{ color: colors.danger, fontSize: 13 }}>{validationError}</Text>}
-        <PrimaryButton label={busy ? 'Saving…' : 'Save budget'} disabled={busy || loading}
+        <PrimaryButton label={busy ? 'Saving…' : 'Save budget'} disabled={busy || loading || !activeTrip}
           onPress={() => { void save(); }} />
         <PrimaryButton label="Cancel" secondary onPress={() => router.back()} />
       </Card>
