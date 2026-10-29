@@ -1,14 +1,13 @@
-import { useCallback, useRef, useState } from 'react';
+import { useCallback, useState } from 'react';
 import { router, useFocusEffect } from 'expo-router';
 import { Pressable, Text, TextInput, View } from 'react-native';
 import { Card, PrimaryButton, Screen, SectionTitle, useUI } from '@/components/ui';
 import { formatPhp, parsePhpToMinor } from '@/features/shopping/calculations';
-import { fetchTripPage, type Cursor, type TripSummary } from '@/features/shopping/shopping-queries';
+import { useTripPager } from '@/features/shopping/useTripPager';
+import { SwipeTripPage } from '@/components/SwipeTripPage';
 import { useShop } from '@/features/shopping/ShopContext';
 import { useAuth } from '@/features/auth/AuthContext';
 import { useAppTheme } from '@/theme-provider';
-
-const PAGE_SIZE = 15;
 
 export default function TripsScreen() {
   const ui = useUI();
@@ -22,69 +21,18 @@ export default function TripsScreen() {
   const [query, setQuery] = useState('');
   const [search, setSearch] = useState('');
   const [status, setStatus] = useState<'all' | 'active' | 'completed'>('all');
-  const [results, setResults] = useState<TripSummary[]>([]);
-  const [next, setNext] = useState<Cursor | null>(null);
-  const [loadedUserId, setLoadedUserId] = useState<string | null>(null);
-  const [listBusy, setListBusy] = useState(false);
-  const runId = useRef(0);
+  const [focused, setFocused] = useState(false);
   const userId = session?.user.id ?? null;
-  const ownsResults = !cloudMode || (userId !== null && loadedUserId === userId);
-  const visibleResults = ownsResults ? results : [];
-  const visibleNext = ownsResults ? next : null;
-
   useFocusEffect(useCallback(() => {
-    let current = true;
-    const request = ++runId.current;
-    setListBusy(true);
-    setError(null);
-    if (!cloudMode) {
-      const values = trips.filter((t) => (status === 'all' || t.status === status) &&
-        (!search || (t.name || '').toLowerCase().includes(search.toLowerCase())));
-      setLoadedUserId(userId);
-      setResults(values.map((t) => ({
-        ...t, spentMinor: purchases.filter((p) => p.tripId === t.id)
-          .reduce((sum, p) => sum + p.totalMinor, 0),
-        checkoutCount: purchases.filter((p) => p.tripId === t.id).length,
-      })));
-      setNext(null);
-      setListBusy(false);
-    } else if (userId) {
-      void fetchTripPage(search, status, null, PAGE_SIZE).then((page) => {
-        if (!current || request !== runId.current) return;
-        setResults(page.trips);
-        setNext(page.next);
-        setLoadedUserId(userId);
-      }).catch((problem) => {
-        if (current && request === runId.current) {
-          setError(problem instanceof Error ? problem.message : 'Could not load trips');
-        }
-      }).finally(() => {
-        if (current && request === runId.current) setListBusy(false);
-      });
-    } else {
-      setResults([]);
-      setNext(null);
-      setLoadedUserId(null);
-      setListBusy(false);
-    }
-    return () => { current = false; runId.current++; };
-  }, [cloudMode, userId, activeTrip?.id, search, status, trips, purchases]));
+    setFocused(true);
+    return () => setFocused(false);
+  }, []));
 
-  async function more() {
-    if (!visibleNext || listBusy || !cloudMode || !ownsResults) return;
-    const current = runId.current;
-    setListBusy(true);
-    try {
-      const page = await fetchTripPage(search, status, visibleNext, PAGE_SIZE);
-      if (current !== runId.current) return;
-      setResults((old) => [...old, ...page.trips]);
-      setNext(page.next);
-    } catch (problem) {
-      if (current === runId.current) setError(problem instanceof Error ? problem.message : 'Could not load more trips');
-    } finally {
-      if (current === runId.current) setListBusy(false);
-    }
-  }
+  const pager = useTripPager({
+    enabled: focused, userId, cloudMode, trips, purchases, search, status,
+  });
+  const visibleResults = pager.items;
+  const listBusy = pager.loading;
 
   async function create() {
     const minor = parsePhpToMinor(amount);
@@ -140,6 +88,7 @@ export default function TripsScreen() {
         </> : <PrimaryButton label="Finish this trip" secondary disabled={busy} onPress={() => setConfirmFinish(true)} />}
       </Card>}
       <SectionTitle>Find a saved trip</SectionTitle>
+      <Text style={ui.subtitle}>Five trips per page. Swipe left or right to browse All, Ongoing, or Finished trips.</Text>
       <View style={{ flexDirection: 'row', gap: 8 }}>
         <TextInput accessibilityLabel="Search trips by name" value={query} onChangeText={setQuery}
           onSubmitEditing={() => setSearch(query.trim())} returnKeyType="search"
@@ -161,27 +110,44 @@ export default function TripsScreen() {
           </Pressable>
         ))}
       </View>
-      {listBusy && visibleResults.length === 0 && <Text style={ui.subtitle}>Loading saved trips…</Text>}
-      {!listBusy && results.length === 0 && <Card><Text style={ui.subtitle}>No matching trips. Try another search or start a new budget.</Text></Card>}
-      {visibleResults.map((trip) => {
-        const selected = activeTrip?.id === trip.id;
-        return <Card key={trip.id}>
-          <View style={ui.row}>
-            <Text style={{ color: colors.ink, fontWeight: '800', flex: 1 }} numberOfLines={1}>{trip.name || 'Unnamed shopping trip'}</Text>
-            <Text style={ui.label}>{trip.status === 'active' ? (selected ? 'CURRENT' : 'ONGOING') : 'FINISHED'}</Text>
-          </View>
-          <Text style={ui.label}>{new Date(trip.createdAt).toLocaleDateString('en-PH')} · Budget {formatPhp(trip.budgetMinor)}</Text>
-          <Text style={{ color: trip.spentMinor > trip.budgetMinor ? colors.danger : colors.ink, fontWeight: '700' }}>
-            Actual {formatPhp(trip.spentMinor)} · {trip.spentMinor > trip.budgetMinor
-              ? 'Over by ' + formatPhp(trip.spentMinor - trip.budgetMinor)
-              : 'Remaining ' + formatPhp(trip.budgetMinor - trip.spentMinor)}
-          </Text>
-          {trip.status === 'active' && !selected && <PrimaryButton label="Continue this trip" secondary disabled={busy || loading}
-            onPress={() => { void choose(trip.id); }} />}
-        </Card>;
-      })}
-      {visibleNext && <PrimaryButton label={listBusy ? 'Loading…' : 'Load more trips'} secondary disabled={listBusy}
-        onPress={() => { void more(); }} />}
+      {listBusy && <Text style={ui.subtitle}>Loading five trips…</Text>}
+      {pager.error && <>
+        <Text accessibilityRole="alert" style={{ color: colors.danger }}>{pager.error}</Text>
+        <Pressable accessibilityRole="button" onPress={pager.retry} disabled={pager.loading}>
+          <Text style={{ color: colors.primaryDeep, fontWeight: '800' }}>Try again</Text>
+        </Pressable>
+      </>}
+      {!listBusy && !pager.error && visibleResults.length === 0 && <Card>
+        <Text style={ui.subtitle}>No matching trips. Try another search or start a new budget.</Text>
+      </Card>}
+      {(visibleResults.length > 0 || pager.hasPrevious) && (
+        <SwipeTripPage page={pager.page} hasPrevious={pager.hasPrevious} hasNext={pager.hasNext}
+          loading={pager.loading} onPrevious={pager.previousPage} onNext={pager.nextPage}>
+          {visibleResults.map((trip) => {
+            const selected = activeTrip?.id === trip.id;
+            return <Card key={trip.id}>
+              <View style={ui.row}>
+                <Text style={{ color: colors.ink, fontWeight: '800', flex: 1 }} numberOfLines={1}>
+                  {trip.name || 'Unnamed shopping trip'}
+                </Text>
+                <Text style={ui.label}>
+                  {trip.status === 'active' ? (selected ? 'CURRENT' : 'ONGOING') : 'FINISHED'}
+                </Text>
+              </View>
+              <Text style={ui.label}>
+                {new Date(trip.createdAt).toLocaleDateString('en-PH')} · Budget {formatPhp(trip.budgetMinor)}
+              </Text>
+              <Text style={{ color: trip.spentMinor > trip.budgetMinor ? colors.danger : colors.ink, fontWeight: '700' }}>
+                Actual {formatPhp(trip.spentMinor)} · {trip.spentMinor > trip.budgetMinor
+                  ? 'Over by ' + formatPhp(trip.spentMinor - trip.budgetMinor)
+                  : 'Remaining ' + formatPhp(trip.budgetMinor - trip.spentMinor)}
+              </Text>
+              {trip.status === 'active' && !selected && <PrimaryButton label="Continue this trip"
+                secondary disabled={busy || loading} onPress={() => { void choose(trip.id); }} />}
+            </Card>;
+          })}
+        </SwipeTripPage>
+      )}
     </Screen>
   );
 }

@@ -2,12 +2,14 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useFocusEffect } from 'expo-router';
 import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import { AppIcon } from '@/components/AppIcon';
+import { SwipeTripPage } from '@/components/SwipeTripPage';
 import { Card, ProgressBar, Screen, useUI } from '@/components/ui';
 import { formatPhp } from '@/features/shopping/calculations';
 import {
   buildSpendingInsights, summarizeTripBudgets, type InsightsPeriod, type InsightsReport,
 } from '@/features/shopping/insights-analytics';
 import { useShop } from '@/features/shopping/ShopContext';
+import { useTripPager } from '@/features/shopping/useTripPager';
 import { useAuth } from '@/features/auth/AuthContext';
 import {
   fetchInsightsOverview, fetchReceiptPage, fetchTripPage,
@@ -47,9 +49,6 @@ export default function InsightsScreen() {
   const [tripQuery, setTripQuery] = useState('');
   const [tripSearch, setTripSearch] = useState('');
   const [tripStatus, setTripStatus] = useState<'all' | 'active' | 'completed'>('all');
-  const [tripRows, setTripRows] = useState<TripSummary[]>([]);
-  const [tripNext, setTripNext] = useState<Cursor | null>(null);
-  const [tripBusy, setTripBusy] = useState(false);
   const [loadedReport, setReport] = useState<InsightsReport>(() => buildSpendingInsights([], null, '30d'));
   const [receipts, setReceipts] = useState<Receipt[]>([]);
   const [receiptsNext, setReceiptsNext] = useState<Cursor | null>(null);
@@ -58,11 +57,9 @@ export default function InsightsScreen() {
   const [overviewError, setOverviewError] = useState<string | null>(null);
   const [recentTripRows, setRecentTripRows] = useState<TripSummary[]>([]);
   const [reportKey, setReportKey] = useState<string | null>(null);
-  const [tripLoadedUser, setTripLoadedUser] = useState<string | null>(null);
   const [chosenTripOwner, setChosenTripOwner] = useState<string | null>(null);
   const [reloadKey, setReloadKey] = useState(0);
   const requestId = useRef(0);
-  const tripRequestId = useRef(0);
 
   useFocusEffect(useCallback(() => {
     setReloadKey((value) => value + 1);
@@ -79,9 +76,12 @@ export default function InsightsScreen() {
   const ownsReport = !cloudMode || (userId !== null && reportKey === currentReportKey);
   const visibleReceipts = ownsReport ? receipts : [];
   const visibleReceiptNext = ownsReport ? receiptsNext : null;
-  const ownsTripRows = !cloudMode || (userId !== null && tripLoadedUser === userId);
-  const visibleTripRows = ownsTripRows ? tripRows : [];
-  const visibleTripNext = ownsTripRows ? tripNext : null;
+  const tripPager = useTripPager({
+    enabled: pickerOpen, userId, cloudMode, trips, purchases,
+    search: tripSearch, status: tripStatus,
+  });
+  const visibleTripRows = tripPager.items;
+  const tripBusy = tripPager.loading;
   const lifetimeSpent = effectiveScope === 'current' ? spentMinor :
     effectiveScope === 'selected' ? chosenTrip?.spentMinor ?? 0 : 0;
   const lifetimeRemaining = (selectedTrip?.budgetMinor ?? 0) - lifetimeSpent;
@@ -149,48 +149,6 @@ export default function InsightsScreen() {
     });
     return () => { alive = false; };
   }, [cloudMode, userId, reloadKey, purchases]);
-
-  useEffect(() => {
-    if (!pickerOpen) return;
-    let alive = true;
-    const seq = ++tripRequestId.current;
-    setTripBusy(true);
-    if (!cloudMode) {
-      const matching = trips.filter((t) =>
-        (tripStatus === 'all' || t.status === tripStatus) &&
-        (t.name || '').toLowerCase().includes(tripSearch.toLowerCase()));
-      setTripLoadedUser(userId);
-      setTripRows(summarizeTripBudgets(matching, purchases).map((t) => ({
-        ...t, status: t.status as TripSummary['status'], createdAt: trips.find((r) => r.id === t.id)?.createdAt || '',
-        checkoutCount: t.checkoutCount,
-      })));
-      setTripNext(null);
-      setTripBusy(false);
-    } else if (userId) {
-      void fetchTripPage(tripSearch, tripStatus, null, 12).then((page) => {
-        if (!alive || seq !== tripRequestId.current) return;
-        setTripRows(page.trips); setTripNext(page.next);
-        setTripLoadedUser(userId);
-      }).catch(() => { if (alive && seq === tripRequestId.current) setOverviewError('Could not search trips. Try again.'); })
-        .finally(() => { if (alive && seq === tripRequestId.current) setTripBusy(false); });
-    } else {
-      setTripRows([]); setTripLoadedUser(null); setTripBusy(false);
-    }
-    return () => { alive = false; tripRequestId.current++; };
-  }, [pickerOpen, tripSearch, tripStatus, userId, cloudMode, trips, purchases]);
-
-  async function moreTrips() {
-    if (!visibleTripNext || tripBusy || !cloudMode || tripLoadedUser !== userId) return;
-    const seq = tripRequestId.current;
-    setTripBusy(true);
-    try {
-      const page = await fetchTripPage(tripSearch, tripStatus, visibleTripNext, 12);
-      if (seq !== tripRequestId.current) return;
-      setTripRows((prev) => [...prev, ...page.trips]);
-      setTripNext(page.next);
-    } catch { if (seq === tripRequestId.current) setOverviewError('Could not load more trips.'); }
-    finally { if (seq === tripRequestId.current) setTripBusy(false); }
-  }
 
   async function moreReceipts() {
     if (!visibleReceiptNext || receiptBusy || !cloudMode) return;
@@ -272,6 +230,7 @@ export default function InsightsScreen() {
         </View>
         {pickerOpen && <Card>
           <Text style={styles.sectionTitle}>Find a trip</Text>
+          <Text style={ui.label}>Five trips per page · Swipe left or right to browse</Text>
           <View style={{ flexDirection: 'row', gap: 8 }}>
             <TextInput value={tripQuery} onChangeText={setTripQuery}
               accessibilityLabel="Search trip by name" placeholder="Trip name or occasion"
@@ -294,21 +253,33 @@ export default function InsightsScreen() {
               </Pressable>
             ))}
           </View>
-          {tripBusy && <Text style={ui.label}>Searching trips…</Text>}
-          {!tripBusy && visibleTripRows.length === 0 && <Text style={ui.label}>No matching trips.</Text>}
-          {visibleTripRows.map((trip) => (
-            <Pressable key={trip.id} accessibilityRole="button"
-              onPress={() => switchScope('selected', trip)} style={styles.tripRow}>
-              <View style={{ flex: 1, gap: 3 }}>
-                <Text style={styles.strong} numberOfLines={1}>{trip.name || 'Unnamed trip'}</Text>
-                <Text style={ui.label}>{new Date(trip.createdAt).toLocaleDateString('en-PH')} ·
-                  {formatPhp(trip.spentMinor)} spent · {trip.status}</Text>
-              </View>
-              <AppIcon name="chevron-right" color={colors.primary} size={16} />
+          {tripBusy && <Text style={ui.label}>Loading five trips…</Text>}
+          {tripPager.error && <>
+            <Text accessibilityRole="alert" style={{ color: colors.danger }}>{tripPager.error}</Text>
+            <Pressable accessibilityRole="button" disabled={tripPager.loading} onPress={tripPager.retry}>
+              <Text style={styles.link}>Try again</Text>
             </Pressable>
-          ))}
-          {visibleTripNext && <Pressable accessibilityRole="button" onPress={() => { void moreTrips(); }}
-            disabled={tripBusy}><Text style={styles.link}>Load more trips</Text></Pressable>}
+          </>}
+          {!tripBusy && !tripPager.error && visibleTripRows.length === 0 &&
+            <Text style={ui.label}>No matching trips.</Text>}
+          {(visibleTripRows.length > 0 || tripPager.hasPrevious) && (
+            <SwipeTripPage page={tripPager.page} hasPrevious={tripPager.hasPrevious}
+              hasNext={tripPager.hasNext} loading={tripPager.loading}
+              onPrevious={tripPager.previousPage} onNext={tripPager.nextPage}>
+              {visibleTripRows.map((trip) => (
+                <Pressable key={trip.id} accessibilityRole="button"
+                  onPress={() => switchScope('selected', trip)} style={styles.tripRow}>
+                  <View style={{ flex: 1, gap: 3 }}>
+                    <Text style={styles.strong} numberOfLines={1}>{trip.name || 'Unnamed trip'}</Text>
+                    <Text style={ui.label}>
+                      {new Date(trip.createdAt).toLocaleDateString('en-PH')} · {formatPhp(trip.spentMinor)} spent · {trip.status}
+                    </Text>
+                  </View>
+                  <AppIcon name="chevron-right" color={colors.primary} size={16} />
+                </Pressable>
+              ))}
+            </SwipeTripPage>
+          )}
         </Card>}
         <View style={styles.periodRow}>
           {periods.map((choice) => (
