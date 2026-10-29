@@ -21,11 +21,14 @@ export default function HistoryScreen() {
   const { purchases, cloudMode, loading } = useShop();
   const [receipts, setReceipts] = useState<Receipt[]>([]);
   const [next, setNext] = useState<Cursor | null>(null);
+  const [loadedUserId, setLoadedUserId] = useState<string | null>(null);
   const [expanded, setExpanded] = useState<string[]>([]);
   const [listLoading, setListLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const requestId = useRef(0);
   const userId = session?.user.id ?? null;
+  const visibleReceipts = !cloudMode || (userId !== null && loadedUserId === userId) ? receipts : [];
+  const visibleNext = !cloudMode || loadedUserId === userId ? next : null;
 
   useFocusEffect(useCallback(() => {
     let current = true;
@@ -34,6 +37,7 @@ export default function HistoryScreen() {
     setListLoading(true);
     setError(null);
     if (!cloudMode) {
+      setLoadedUserId(userId);
       setReceipts(purchases.map((p) => ({
         id: p.id, tripId: p.tripId || '', tripName: null,
         purchasedAt: p.purchasedAt, amountMinor: p.totalMinor, matchedItems: p.items,
@@ -45,6 +49,7 @@ export default function HistoryScreen() {
         if (!current || requestId.current !== seq) return;
         setReceipts(page.receipts);
         setNext(page.next);
+        setLoadedUserId(userId);
       }).catch((problem) => {
         if (current && requestId.current === seq) {
           setError(problem instanceof Error ? problem.message : 'Could not load history');
@@ -55,17 +60,18 @@ export default function HistoryScreen() {
     } else {
       setReceipts([]);
       setNext(null);
+      setLoadedUserId(null);
       setListLoading(false);
     }
     return () => { current = false; requestId.current++; };
   }, [cloudMode, userId, purchases]));
 
   async function loadMore() {
-    if (!next || listLoading || !cloudMode) return;
+    if (!visibleNext || listLoading || !cloudMode || loadedUserId !== userId) return;
     const seq = requestId.current;
     setListLoading(true);
     try {
-      const page = await fetchReceiptPage(null, 'all', null, next, PAGE_SIZE);
+      const page = await fetchReceiptPage(null, 'all', null, visibleNext, PAGE_SIZE);
       if (requestId.current !== seq) return;
       setReceipts((old) => [...old, ...page.receipts]);
       setNext(page.next);
@@ -85,14 +91,14 @@ export default function HistoryScreen() {
     <Screen>
       <Text style={ui.title}>History</Text>
       <Text style={ui.subtitle}>Confirmed checkouts · Most recent first · Load older purchases when needed</Text>
-      {(loading || listLoading) && receipts.length === 0 && <Text style={ui.subtitle}>Loading your purchases…</Text>}
+      {(loading || listLoading) && visibleReceipts.length === 0 && <Text style={ui.subtitle}>Loading your purchases…</Text>}
       {error && <Text accessibilityRole="alert" style={{ color: colors.danger }}>{error}</Text>}
       {receipts.length === 0 && !listLoading && !loading && !error ? (
         <Card>
           <SectionTitle>No purchases yet</SectionTitle>
           <Text style={ui.subtitle}>Your completed checkouts will appear here.</Text>
         </Card>
-      ) : receipts.map((purchase) => {
+      ) : visibleReceipts.map((purchase) => {
         const isExpanded = expanded.includes(purchase.id);
         return (
           <Card key={purchase.id} style={styles.purchaseCard}>
@@ -134,9 +140,9 @@ export default function HistoryScreen() {
           </Card>
         );
       })}
-      {next && <PrimaryButton label={listLoading ? 'Loading…' : 'Load older purchases'} secondary
+      {visibleNext && <PrimaryButton label={listLoading ? 'Loading…' : 'Load older purchases'} secondary
         disabled={listLoading} onPress={() => { void loadMore(); }} />}
-      {listLoading && receipts.length > 0 && <Text style={ui.subtitle}>Loading more checkouts…</Text>}
+      {listLoading && visibleReceipts.length > 0 && <Text style={ui.subtitle}>Loading more checkouts…</Text>}
     </Screen>
   );
 }
