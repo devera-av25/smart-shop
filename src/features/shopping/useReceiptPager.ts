@@ -114,7 +114,7 @@ export function useReceiptPager({
   }
 
   return {
-    items: visibleItems, page: pageIndex + 1, loading, error,
+    items: visibleItems, ready: ownsPage, page: pageIndex + 1, loading, error,
     hasNext, hasPrevious, nextPage, previousPage, retry,
   };
 }
