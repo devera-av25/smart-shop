@@ -221,7 +221,8 @@ export function ShopProvider({ children }: { children: ReactNode }) {
   async function createTrip(name: string | null, amount: number): Promise<void> {
     if (!supabaseConfigured) {
       const trip: ShoppingTrip = { id: nextId(), name: name?.trim() || null, budgetMinor: amount, status: 'active', createdAt: new Date().toISOString() };
-      setTrips((old) => [trip, ...old]); demoCarts.current[trip.id] = []; setTripId(trip.id); setBudget(amount); setCart([]); return;
+      setTrips((old) => [trip, ...old]); demoCarts.current[trip.id] = []; setTripId(trip.id);
+      setBudget(amount); setCart([]); setActiveSpentMinor(0); setRecentTripPurchases([]); return;
     }
     if (!supabase || !userId) throw new Error('Please sign in');
     await write(async () => {
@@ -232,7 +233,15 @@ export function ShopProvider({ children }: { children: ReactNode }) {
   }
 
   async function selectTrip(id: string): Promise<void> {
-    if (!supabaseConfigured) { setTripId(id); setBudget(trips.find((t) => t.id === id)?.budgetMinor ?? 0); setCart(demoCarts.current[id] ?? []); return; }
+    if (!supabaseConfigured) {
+      setTripId(id);
+      setBudget(trips.find((t) => t.id === id)?.budgetMinor ?? 0);
+      setCart(demoCarts.current[id] ?? []);
+      const matched = purchases.filter((purchase) => purchase.tripId === id);
+      setActiveSpentMinor(matched.reduce((total, purchase) => total + purchase.totalMinor, 0));
+      setRecentTripPurchases(matched.slice(0, 2));
+      return;
+    }
     if (!supabase || !userId) throw new Error('Please sign in');
     await write(async () => {
       const { error } = await supabase!.rpc('select_shopping_trip', { p_trip_id: id });
@@ -258,7 +267,10 @@ export function ShopProvider({ children }: { children: ReactNode }) {
   async function finishTrip(id: string): Promise<void> {
     if (!supabaseConfigured) {
       setTrips((old) => old.map((t) => t.id === id ? { ...t, status: 'completed' } : t));
-      if ((tripId ?? 'demo-trip') === id) { setTripId(null); setBudget(0); setCart([]); }
+      if ((tripId ?? 'demo-trip') === id) {
+        setTripId(null); setBudget(0); setCart([]);
+        setActiveSpentMinor(0); setRecentTripPurchases([]);
+      }
       return;
     }
     if (!supabase || !userId) throw new Error('Please sign in');
@@ -370,7 +382,7 @@ export function ShopProvider({ children }: { children: ReactNode }) {
         id: nextId(), purchasedAt: new Date().toISOString(),
         items: snapshot, totalMinor: totalItemsMinor(snapshot), tripId: activeTrip?.id,
       };
-      setPurchases((previous) => [purchase, ...previous].slice(0, 40));
+      setPurchases((previous) => [purchase, ...previous]);
       setRecentTripPurchases((previous) => [purchase, ...previous].slice(0, 2));
       setActiveSpentMinor((previous) => previous + purchase.totalMinor);
       setCart([]); if (activeTrip) demoCarts.current[activeTrip.id] = [];
