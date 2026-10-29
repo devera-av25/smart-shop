@@ -20,6 +20,9 @@ Database migration history:
 - `20261029000324_scalable_reporting.sql`: indexed reporting RPCs and trip search
 - `20261029000948_reporting_foreign_key_indexes.sql`: index coverage for remaining FK scans
 
+The dashboard reloads recent trip comparisons on focus or new purchases, rather than
+on every date/category selection, to avoid redundant database round trips.
+
 The reporting functions run as **SECURITY INVOKER**, require a signed-in user, respect
 existing RLS and enforce page-size limits; their outputs contain no data from other accounts.
 Original product photos, receipts and trip history remain in place.
