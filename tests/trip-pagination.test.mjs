@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { paginateDemoTrips, TRIPS_PER_PAGE } from '../src/features/shopping/trip-pagination.ts';
+import { paginateDemoTrips, TRIPS_PER_PAGE, shouldCaptureTripSwipe, tripSwipeDirection } from '../src/features/shopping/trip-pagination.ts';
 
 const trips = Array.from({ length: 18 }, (_, index) => ({
   id: 'trip-' + String(index).padStart(2, '0'),
@@ -78,4 +78,13 @@ test('newest first and stable ordering when creation timestamps tie', () => {
 test('invalid page indexes and sizes are rejected', () => {
   assert.throws(() => paginateDemoTrips(trips, purchases, '', 'all', -1));
   assert.throws(() => paginateDemoTrips(trips, purchases, '', 'all', 0, 0));
+});
+
+test('left/right page gestures ignore vertical scroll and short horizontal movement', () => {
+  assert.equal(shouldCaptureTripSwipe(-40, 3), true);
+  assert.equal(shouldCaptureTripSwipe(8, 65), false);
+  assert.equal(tripSwipeDirection(-80, 7), 'next');
+  assert.equal(tripSwipeDirection(90, 8), 'previous');
+  assert.equal(tripSwipeDirection(40, 4), null);
+  assert.equal(tripSwipeDirection(-105, 95), null);
 });
