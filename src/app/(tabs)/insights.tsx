@@ -491,8 +491,8 @@ export default function InsightsScreen() {
               <View style={{ flex: 1, gap: 3 }}>
                 <Text numberOfLines={1} style={styles.strong}>{trip.name || 'Unnamed trip'}</Text>
                 <Text style={ui.label}>{formatPhp(trip.spentMinor)} of {formatPhp(trip.budgetMinor)} · {trip.checkoutCount} checkouts</Text>
-                {trip.overMinor > 0 && <Text style={[styles.smallMuted, { color: colors.danger }]}>
-                  Over by {formatPhp(trip.overMinor)}
+                {trip.spentMinor > trip.budgetMinor && <Text style={[styles.smallMuted, { color: colors.danger }]}>
+                  Over by {formatPhp(trip.spentMinor - trip.budgetMinor)}
                 </Text>}
               </View>
               <AppIcon name="chevron-right" size={17} color={colors.primary} />
