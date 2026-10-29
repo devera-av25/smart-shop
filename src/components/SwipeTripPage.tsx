@@ -12,14 +12,15 @@ type Props = {
   loading: boolean;
   onPrevious: () => void;
   onNext: () => void;
+  itemLabel?: string;
 };
 
 export function SwipeTripPage({
-  children, page, hasPrevious, hasNext, loading, onPrevious, onNext,
+  children, page, hasPrevious, hasNext, loading, onPrevious, onNext, itemLabel = 'trips',
 }: Props) {
   const { colors } = useAppTheme();
   // Horizontal intent only; vertical ScrollView gestures and row taps remain usable.
-  // Swiping left advances, and swiping right returns to the prior five trips.
+  // Swiping left advances, and swiping right returns to the prior five entries.
   const pan = useMemo(() => PanResponder.create({
     onStartShouldSetPanResponder: () => false,
     onMoveShouldSetPanResponder: (_event, gesture) =>
@@ -40,7 +41,7 @@ export function SwipeTripPage({
         {children}
       </View>
       <View style={[styles.footer, { borderTopColor: colors.border }]}>
-        <Pressable accessibilityRole="button" accessibilityLabel="Previous five trips"
+        <Pressable accessibilityRole="button" accessibilityLabel={'Previous five ' + itemLabel}
           accessibilityState={{ disabled: !hasPrevious || loading }}
           disabled={!hasPrevious || loading} onPress={onPrevious}
           style={[styles.button, { backgroundColor: colors.surfaceMuted }, (!hasPrevious || loading) && styles.disabled]}>
@@ -51,7 +52,7 @@ export function SwipeTripPage({
           <Text style={{ color: colors.ink, fontSize: 13, fontWeight: '800' }}>Page {page}</Text>
           <Text style={{ color: colors.muted, fontSize: 10 }}>Swipe left / right</Text>
         </View>
-        <Pressable accessibilityRole="button" accessibilityLabel="Next five trips"
+        <Pressable accessibilityRole="button" accessibilityLabel={'Next five ' + itemLabel}
           accessibilityState={{ disabled: !hasNext || loading }}
           disabled={!hasNext || loading} onPress={onNext}
           style={[styles.button, { backgroundColor: colors.surfaceMuted }, (!hasNext || loading) && styles.disabled]}>
