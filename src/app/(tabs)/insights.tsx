@@ -115,14 +115,12 @@ export default function InsightsScreen() {
       void Promise.all([
         fetchInsightsOverview(selectedTripId, period, category),
         fetchReceiptPage(selectedTripId, period, category, null, 3),
-        fetchTripPage('', 'all', null, 4),
-      ]).then(([overview, page, latest]) => {
+      ]).then(([overview, page]) => {
         if (!alive || seq !== requestId.current) return;
         setReport(overview);
         setReportKey(currentReportKey);
         setReceipts(page.receipts);
         setReceiptsNext(page.next);
-        setRecentTripRows(latest.trips);
       }).catch((problem) => {
         if (alive && seq === requestId.current) {
           setOverviewError(problem instanceof Error ? problem.message : 'Could not load insights');
@@ -137,6 +135,20 @@ export default function InsightsScreen() {
     }
     return () => { alive = false; requestId.current++; };
   }, [cloudMode, userId, selectedTripId, period, category, reloadKey, purchases, trips]);
+
+  // Trip comparison previews do not need to be reloaded on every category
+  // or date-filter tap. They depend only on account, focus and new purchases.
+  useEffect(() => {
+    if (!cloudMode) return;
+    if (!userId) { setRecentTripRows([]); return; }
+    let alive = true;
+    void fetchTripPage('', 'all', null, 4).then((page) => {
+      if (alive) setRecentTripRows(page.trips);
+    }).catch(() => {
+      // The primary report can still be used if this optional preview fails.
+    });
+    return () => { alive = false; };
+  }, [cloudMode, userId, reloadKey, purchases]);
 
   useEffect(() => {
     if (!pickerOpen) return;
