@@ -48,3 +48,12 @@ export function paginateDemoTrips(
   }));
   return { items, hasNext: sorted.length > start + pageSize };
 }
+
+export function shouldCaptureTripSwipe(dx: number, dy: number): boolean {
+  return Math.abs(dx) > 22 && Math.abs(dx) > 1.7 * Math.abs(dy);
+}
+
+export function tripSwipeDirection(dx: number, dy: number): 'next' | 'previous' | null {
+  if (Math.abs(dx) < 65 || !shouldCaptureTripSwipe(dx, dy)) return null;
+  return dx < 0 ? 'next' : 'previous';
+}
