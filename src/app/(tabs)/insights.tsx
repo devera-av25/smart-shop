@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useFocusEffect } from 'expo-router';
 import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import { AppIcon } from '@/components/AppIcon';
+import { LoadingPlaceholder, InlineLoader } from '@/components/LoadingStates';
 import { SwipeTripPage } from '@/components/SwipeTripPage';
 import { Card, ProgressBar, Screen, useUI } from '@/components/ui';
 import { formatPhp } from '@/features/shopping/calculations';
@@ -96,10 +97,8 @@ export default function InsightsScreen() {
     const seq = ++requestId.current;
     setOverviewBusy(true);
     setOverviewError(null);
-    setReportKey(null);
-    setReceipts([]);
-    setReceiptsNext(null);
-    setReport(buildSpendingInsights([], selectedTripId, period, category));
+    // Preserve the last successful report during a background refresh.
+    // Different scope/filter/account keys are hidden by ownsReport until loaded.
     if (!cloudMode) {
       const value = buildSpendingInsights(purchases, selectedTripId, period, category);
       setReport(value);
@@ -191,11 +190,11 @@ export default function InsightsScreen() {
         </View>
         <Pressable accessibilityRole="button" accessibilityLabel="Refresh spending insights"
           onPress={() => { void refresh(); setReloadKey((v) => v + 1); }} style={styles.refresh}>
-          <AppIcon name="refresh-cw" color={colors.primaryDeep} size={20} />
+          {overviewBusy && ownsReport ? <InlineLoader label="Updating insights" /> :
+            <AppIcon name="refresh-cw" color={colors.primaryDeep} size={20} />}
         </Pressable>
       </View>
 
-      {(loading || overviewBusy) && <Text style={ui.subtitle}>Loading spending insights…</Text>}
       {(error || overviewError) && <Card>
         <Text style={[styles.strong, { color: colors.danger }]}>Couldn't refresh insights</Text>
         <Text style={ui.subtitle}>Check your connection and try again.</Text>
@@ -253,7 +252,7 @@ export default function InsightsScreen() {
               </Pressable>
             ))}
           </View>
-          {tripBusy && <Text style={ui.label}>Loading five trips…</Text>}
+          {tripBusy && <LoadingPlaceholder variant="rows" rows={3} />}
           {tripPager.error && <>
             <Text accessibilityRole="alert" style={{ color: colors.danger }}>{tripPager.error}</Text>
             <Pressable accessibilityRole="button" disabled={tripPager.loading} onPress={tripPager.retry}>
@@ -295,6 +294,7 @@ export default function InsightsScreen() {
         </View>
       </View>
 
+      {!ownsReport ? ((overviewBusy || loading) && !overviewError ? <LoadingPlaceholder variant="insights" /> : null) : <>
       <Card style={styles.hero}>
         <View style={styles.titleRow}>
           <Text style={styles.tinyHeading}>{category ? category.toUpperCase() + ' SPENDING' : 'CONFIRMED SPENDING'}</Text>
@@ -507,6 +507,7 @@ export default function InsightsScreen() {
           <Text style={styles.link}>Search all trips</Text>
         </Pressable>}
       </Card>
+      </>}
       <Text style={styles.footer}>Actual spending comes only from completed checkouts. Cart totals are estimates and are never counted as purchases.</Text>
     </Screen>
   );

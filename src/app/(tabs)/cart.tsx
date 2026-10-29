@@ -3,6 +3,7 @@ import { router } from 'expo-router';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { AppDialog, type DialogConfig, type DialogAction } from '@/components/AppDialog';
 import { AppIcon } from '@/components/AppIcon';
+import { LoadingPlaceholder } from '@/components/LoadingStates';
 import { ProductPhoto } from '@/components/ProductPhoto';
 import { Card, PrimaryButton, ProgressBar, Screen, SectionTitle, useUI } from '@/components/ui';
 import { formatPhp } from '@/features/shopping/calculations';
@@ -15,7 +16,7 @@ export default function CartScreen() {
   const ui = useUI();
   const { colors } = useAppTheme();
   const styles = makeStyles(colors);
-  const { cart, budgetMinor, spentMinor, estimatedMinor, changeQuantity, removeItem, completeCheckout, activeTrip, busy, loading, cloudMode, error } = useShop();
+  const { cart, budgetMinor, spentMinor, estimatedMinor, changeQuantity, removeItem, completeCheckout, activeTrip, busy, loading, ready, cloudMode, error } = useShop();
   const budget = getBudgetGuidance(budgetMinor, spentMinor, estimatedMinor);
   const [dialog, setDialog] = useState<DialogConfig | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
@@ -82,8 +83,8 @@ export default function CartScreen() {
     <Screen>
       <Text style={ui.title}>My cart</Text>
       <Text style={ui.subtitle}>{activeTrip ? (activeTrip.name || 'Unnamed trip') + ' · Review before checkout. Multiple checkouts can belong to one trip.' : 'Start a trip to track planned shopping.'}</Text>
+      {!ready && !error ? <LoadingPlaceholder variant="cart" /> : <>
       {!activeTrip && <PrimaryButton label="Start shopping trip" onPress={() => router.push('/trips')} />}
-      {loading && <Text style={ui.subtitle}>Loading your cart…</Text>}
       {error && <Text style={{ color: colors.danger }}>{error}</Text>}
       {actionError && <Text accessibilityRole="alert" style={{ color: colors.danger }}>{actionError}</Text>}
       <Card>
@@ -175,6 +176,7 @@ export default function CartScreen() {
       ))}
       <PrimaryButton label={checkingOut ? 'Completing checkout…' : 'Confirm checkout'}
         disabled={!activeTrip || cart.length === 0 || busy || loading || checkingOut || Boolean(error)} onPress={confirmCheckout} />
+      </>}
       <AppDialog value={dialog} onAction={runDialogAction} onDismiss={dismissDialog} />
     </Screen>
   );
