@@ -1,12 +1,18 @@
-import { useMemo, useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useFocusEffect } from 'expo-router';
+import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import { AppIcon } from '@/components/AppIcon';
 import { Card, ProgressBar, Screen, useUI } from '@/components/ui';
 import { formatPhp } from '@/features/shopping/calculations';
 import {
-  buildSpendingInsights, summarizeTripBudgets, type InsightsPeriod,
+  buildSpendingInsights, summarizeTripBudgets, type InsightsPeriod, type InsightsReport,
 } from '@/features/shopping/insights-analytics';
 import { useShop } from '@/features/shopping/ShopContext';
+import { useAuth } from '@/features/auth/AuthContext';
+import {
+  fetchInsightsOverview, fetchReceiptPage, fetchTripPage,
+  type Cursor, type Receipt, type TripSummary,
+} from '@/features/shopping/shopping-queries';
 import { useAppTheme } from '@/theme-provider';
 import { type Palette } from '@/theme';
 
@@ -28,44 +34,188 @@ export default function InsightsScreen() {
   const ui = useUI();
   const { colors } = useAppTheme();
   const styles = useMemo(() => makeStyles(colors), [colors]);
-  const { purchases, trips, activeTrip, estimatedMinor, loading, error, refresh } = useShop();
+  const { session } = useAuth();
+  const userId = session?.user.id ?? null;
+  const { purchases, trips, activeTrip, spentMinor, estimatedMinor, cloudMode, loading, error, refresh } = useShop();
   const [period, setPeriod] = useState<InsightsPeriod>('30d');
-  // "current" follows a newly selected active trip, including after hydration.
-  const [scope, setScope] = useState('current');
+  const [scope, setScope] = useState<'all' | 'current' | 'selected'>('current');
+  const [chosenTrip, setChosenTrip] = useState<TripSummary | null>(null);
   const [category, setCategory] = useState<string | null>(null);
   const [showMoreProducts, setShowMoreProducts] = useState(false);
-  const [showMoreCheckouts, setShowMoreCheckouts] = useState(false);
   const [expandedCheckout, setExpandedCheckout] = useState<string | null>(null);
+  const [pickerOpen, setPickerOpen] = useState(false);
+  const [tripQuery, setTripQuery] = useState('');
+  const [tripSearch, setTripSearch] = useState('');
+  const [tripStatus, setTripStatus] = useState<'all' | 'active' | 'completed'>('all');
+  const [tripRows, setTripRows] = useState<TripSummary[]>([]);
+  const [tripNext, setTripNext] = useState<Cursor | null>(null);
+  const [tripBusy, setTripBusy] = useState(false);
+  const [loadedReport, setReport] = useState<InsightsReport>(() => buildSpendingInsights([], null, '30d'));
+  const [receipts, setReceipts] = useState<Receipt[]>([]);
+  const [receiptsNext, setReceiptsNext] = useState<Cursor | null>(null);
+  const [receiptBusy, setReceiptBusy] = useState(false);
+  const [overviewBusy, setOverviewBusy] = useState(false);
+  const [overviewError, setOverviewError] = useState<string | null>(null);
+  const [recentTripRows, setRecentTripRows] = useState<TripSummary[]>([]);
+  const [reportKey, setReportKey] = useState<string | null>(null);
+  const [tripLoadedUser, setTripLoadedUser] = useState<string | null>(null);
+  const [chosenTripOwner, setChosenTripOwner] = useState<string | null>(null);
+  const [reloadKey, setReloadKey] = useState(0);
+  const requestId = useRef(0);
+  const tripRequestId = useRef(0);
+
+  useFocusEffect(useCallback(() => {
+    setReloadKey((value) => value + 1);
+  }, []));
 
   const effectiveScope = scope === 'current' && !activeTrip ? 'all' : scope;
-  const selectedTripId = effectiveScope === 'all' ? null
-    : effectiveScope === 'current' ? activeTrip?.id ?? null
-    : trips.some((trip) => trip.id === scope) ? scope : null;
-  const selectedTrip = trips.find((trip) => trip.id === selectedTripId) ?? null;
+  const selectedTrip = effectiveScope === 'current' ? activeTrip :
+    effectiveScope === 'selected' && (!cloudMode || chosenTripOwner === userId) ? chosenTrip : null;
+  const selectedTripId = selectedTrip?.id ?? null;
   const scopeLabel = selectedTrip?.name || (selectedTrip ? 'Unnamed trip' : 'All trips');
-  const report = useMemo(
-    () => buildSpendingInsights(purchases, selectedTripId, period, category),
-    [purchases, selectedTripId, period, category],
-  );
-  const budgets = useMemo(() => summarizeTripBudgets(trips, purchases), [trips, purchases]);
-  const tripSummary = budgets.find((trip) => trip.id === selectedTripId);
+  const currentReportKey = [userId, selectedTripId, period, category].join('|');
+  const report = cloudMode && reportKey !== currentReportKey
+    ? buildSpendingInsights([], selectedTripId, period, category) : loadedReport;
+  const ownsReport = !cloudMode || (userId !== null && reportKey === currentReportKey);
+  const visibleReceipts = ownsReport ? receipts : [];
+  const visibleReceiptNext = ownsReport ? receiptsNext : null;
+  const ownsTripRows = !cloudMode || (userId !== null && tripLoadedUser === userId);
+  const visibleTripRows = ownsTripRows ? tripRows : [];
+  const visibleTripNext = ownsTripRows ? tripNext : null;
+  const lifetimeSpent = effectiveScope === 'current' ? spentMinor :
+    effectiveScope === 'selected' ? chosenTrip?.spentMinor ?? 0 : 0;
+  const lifetimeRemaining = (selectedTrip?.budgetMinor ?? 0) - lifetimeSpent;
   const hasLiveCart = Boolean(activeTrip && selectedTripId === activeTrip.id);
   const plannedMinor = hasLiveCart ? estimatedMinor : 0;
-  const lifetimeSpent = tripSummary?.spentMinor ?? 0;
-  const lifetimeRemaining = (selectedTrip?.budgetMinor ?? 0) - lifetimeSpent;
   const projectedRemaining = lifetimeRemaining - plannedMinor;
   const highest = Math.max(1, ...report.trend.map((point) => point.amountMinor));
   const visibleProducts = report.products.slice(0, showMoreProducts ? 10 : 3);
-  const visibleCheckouts = report.recentCheckouts.slice(0, showMoreCheckouts ? 10 : 3);
 
-  function switchScope(next: string) {
-    setScope(next === activeTrip?.id ? 'current' : next);
+  useEffect(() => {
+    let alive = true;
+    const seq = ++requestId.current;
+    setOverviewBusy(true);
+    setOverviewError(null);
+    setReportKey(null);
+    setReceipts([]);
+    setReceiptsNext(null);
+    setReport(buildSpendingInsights([], selectedTripId, period, category));
+    if (!cloudMode) {
+      const value = buildSpendingInsights(purchases, selectedTripId, period, category);
+      setReport(value);
+      setReportKey(currentReportKey);
+      setReceipts(value.recentCheckouts.map((p) => ({
+        id: p.id, tripId: p.tripId || '',
+        tripName: trips.find((t) => t.id === p.tripId)?.name || null,
+        purchasedAt: p.purchasedAt, amountMinor: p.amountMinor,
+        matchedItems: p.matchedItems.map((i, index) => ({ ...i, id: p.id + '-' + index })),
+      })));
+      setOverviewBusy(false);
+    } else if (userId) {
+      void Promise.all([
+        fetchInsightsOverview(selectedTripId, period, category),
+        fetchReceiptPage(selectedTripId, period, category, null, 3),
+      ]).then(([overview, page]) => {
+        if (!alive || seq !== requestId.current) return;
+        setReport(overview);
+        setReportKey(currentReportKey);
+        setReceipts(page.receipts);
+        setReceiptsNext(page.next);
+      }).catch((problem) => {
+        if (alive && seq === requestId.current) {
+          setOverviewError(problem instanceof Error ? problem.message : 'Could not load insights');
+        }
+      }).finally(() => {
+        if (alive && seq === requestId.current) setOverviewBusy(false);
+      });
+    } else {
+      setOverviewBusy(false);
+      setRecentTripRows([]);
+      setReportKey(null);
+    }
+    return () => { alive = false; requestId.current++; };
+  }, [cloudMode, userId, selectedTripId, period, category, reloadKey, purchases, trips]);
+
+  // Trip comparison previews do not need to be reloaded on every category
+  // or date-filter tap. They depend only on account, focus and new purchases.
+  useEffect(() => {
+    if (!cloudMode) return;
+    if (!userId) { setRecentTripRows([]); return; }
+    let alive = true;
+    void fetchTripPage('', 'all', null, 4).then((page) => {
+      if (alive) setRecentTripRows(page.trips);
+    }).catch(() => {
+      // The primary report can still be used if this optional preview fails.
+    });
+    return () => { alive = false; };
+  }, [cloudMode, userId, reloadKey, purchases]);
+
+  useEffect(() => {
+    if (!pickerOpen) return;
+    let alive = true;
+    const seq = ++tripRequestId.current;
+    setTripBusy(true);
+    if (!cloudMode) {
+      const matching = trips.filter((t) =>
+        (tripStatus === 'all' || t.status === tripStatus) &&
+        (t.name || '').toLowerCase().includes(tripSearch.toLowerCase()));
+      setTripLoadedUser(userId);
+      setTripRows(summarizeTripBudgets(matching, purchases).map((t) => ({
+        ...t, status: t.status as TripSummary['status'], createdAt: trips.find((r) => r.id === t.id)?.createdAt || '',
+        checkoutCount: t.checkoutCount,
+      })));
+      setTripNext(null);
+      setTripBusy(false);
+    } else if (userId) {
+      void fetchTripPage(tripSearch, tripStatus, null, 12).then((page) => {
+        if (!alive || seq !== tripRequestId.current) return;
+        setTripRows(page.trips); setTripNext(page.next);
+        setTripLoadedUser(userId);
+      }).catch(() => { if (alive && seq === tripRequestId.current) setOverviewError('Could not search trips. Try again.'); })
+        .finally(() => { if (alive && seq === tripRequestId.current) setTripBusy(false); });
+    } else {
+      setTripRows([]); setTripLoadedUser(null); setTripBusy(false);
+    }
+    return () => { alive = false; tripRequestId.current++; };
+  }, [pickerOpen, tripSearch, tripStatus, userId, cloudMode, trips, purchases]);
+
+  async function moreTrips() {
+    if (!visibleTripNext || tripBusy || !cloudMode || tripLoadedUser !== userId) return;
+    const seq = tripRequestId.current;
+    setTripBusy(true);
+    try {
+      const page = await fetchTripPage(tripSearch, tripStatus, visibleTripNext, 12);
+      if (seq !== tripRequestId.current) return;
+      setTripRows((prev) => [...prev, ...page.trips]);
+      setTripNext(page.next);
+    } catch { if (seq === tripRequestId.current) setOverviewError('Could not load more trips.'); }
+    finally { if (seq === tripRequestId.current) setTripBusy(false); }
+  }
+
+  async function moreReceipts() {
+    if (!visibleReceiptNext || receiptBusy || !cloudMode) return;
+    const seq = requestId.current;
+    setReceiptBusy(true);
+    try {
+      const page = await fetchReceiptPage(selectedTripId, period, category, visibleReceiptNext, 7);
+      if (seq !== requestId.current) return;
+      setReceipts((prev) => [...prev, ...page.receipts]);
+      setReceiptsNext(page.next);
+    } catch {
+      if (seq === requestId.current) setOverviewError('Could not load more checkouts.');
+    } finally { if (seq === requestId.current) setReceiptBusy(false); }
+  }
+
+  function switchScope(next: 'all' | 'current' | 'selected', trip?: TripSummary) {
+    if (trip) { setChosenTrip(trip); setChosenTripOwner(userId); }
+    setScope(next);
+    setPickerOpen(false);
     setCategory(null);
     setShowMoreProducts(false);
-    setShowMoreCheckouts(false);
     setExpandedCheckout(null);
   }
 
+  const budgets = cloudMode ? (ownsReport ? recentTripRows : []) : summarizeTripBudgets(trips, purchases);
   const comparison = report.previousMinor === null
     ? 'Across all recorded checkouts'
     : report.previousMinor === 0
@@ -82,47 +232,84 @@ export default function InsightsScreen() {
           <Text style={ui.subtitle}>See your spending patterns and budget impact.</Text>
         </View>
         <Pressable accessibilityRole="button" accessibilityLabel="Refresh spending insights"
-          onPress={() => { void refresh(); }} style={styles.refresh}>
+          onPress={() => { void refresh(); setReloadKey((v) => v + 1); }} style={styles.refresh}>
           <AppIcon name="refresh-cw" color={colors.primaryDeep} size={20} />
         </Pressable>
       </View>
 
-      {loading && <Text style={ui.subtitle}>Loading your latest purchases…</Text>}
-      {error && <Card>
+      {(loading || overviewBusy) && <Text style={ui.subtitle}>Loading spending insights…</Text>}
+      {(error || overviewError) && <Card>
         <Text style={[styles.strong, { color: colors.danger }]}>Couldn't refresh insights</Text>
         <Text style={ui.subtitle}>Check your connection and try again.</Text>
-        <Pressable accessibilityRole="button" onPress={() => { void refresh(); }}>
+        <Pressable accessibilityRole="button" onPress={() => { void refresh(); setReloadKey((v) => v + 1); }}>
           <Text style={styles.link}>Try again</Text>
         </Pressable>
       </Card>}
 
       <View style={styles.filterSection}>
         <Text style={styles.tinyHeading}>VIEW SPENDING FOR</Text>
-        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chips}>
+        <View style={styles.chips}>
           <Pressable accessibilityRole="button" accessibilityState={{ selected: effectiveScope === 'all' }}
             onPress={() => switchScope('all')}
             style={[styles.chip, effectiveScope === 'all' && styles.chipSelected]}>
             <Text style={[styles.chipText, effectiveScope === 'all' && styles.chipSelectedText]}>All trips</Text>
           </Pressable>
           {activeTrip && <Pressable accessibilityRole="button"
-            accessibilityState={{ selected: scope === 'current' }}
+            accessibilityState={{ selected: effectiveScope === 'current' }}
             onPress={() => switchScope('current')}
-            style={[styles.chip, scope === 'current' && styles.chipSelected]}>
-            <Text numberOfLines={1} style={[styles.chipText, scope === 'current' && styles.chipSelectedText]}>
-              Current · {activeTrip.name || 'Unnamed'}
-            </Text>
+            style={[styles.chip, effectiveScope === 'current' && styles.chipSelected]}>
+            <Text style={[styles.chipText, effectiveScope === 'current' && styles.chipSelectedText]}>Current trip</Text>
           </Pressable>}
-          {trips.filter((trip) => trip.id !== activeTrip?.id).map((trip) => (
-            <Pressable accessibilityRole="button" key={trip.id}
-              accessibilityState={{ selected: scope === trip.id }}
-              onPress={() => switchScope(trip.id)}
-              style={[styles.chip, scope === trip.id && styles.chipSelected]}>
-              <Text numberOfLines={1} style={[styles.chipText, scope === trip.id && styles.chipSelectedText]}>
-                {trip.name || 'Unnamed'} {trip.status !== 'active' ? '· Past' : ''}
-              </Text>
+          <Pressable accessibilityRole="button"
+            accessibilityState={{ selected: effectiveScope === 'selected' }}
+            onPress={() => setPickerOpen((value) => !value)}
+            style={[styles.chip, (effectiveScope === 'selected' || pickerOpen) && styles.chipSelected]}>
+            <Text numberOfLines={1} style={[styles.chipText,
+              (effectiveScope === 'selected' || pickerOpen) && styles.chipSelectedText]}>
+              {effectiveScope === 'selected' ? (chosenTrip?.name || 'Unnamed trip') + ' ▾' : 'Choose trip ▾'}
+            </Text>
+          </Pressable>
+        </View>
+        {pickerOpen && <Card>
+          <Text style={styles.sectionTitle}>Find a trip</Text>
+          <View style={{ flexDirection: 'row', gap: 8 }}>
+            <TextInput value={tripQuery} onChangeText={setTripQuery}
+              accessibilityLabel="Search trip by name" placeholder="Trip name or occasion"
+              placeholderTextColor={colors.muted} returnKeyType="search"
+              onSubmitEditing={() => setTripSearch(tripQuery.trim())}
+              style={[ui.input, { flex: 1 }]} />
+            <Pressable accessibilityRole="button" onPress={() => setTripSearch(tripQuery.trim())}
+              style={{ justifyContent: 'center', paddingHorizontal: 10 }}>
+              <Text style={styles.link}>Search</Text>
+            </Pressable>
+          </View>
+          <View style={{ flexDirection: 'row', gap: 7 }}>
+            {(['all', 'active', 'completed'] as const).map((choice) => (
+              <Pressable key={choice} accessibilityRole="button"
+                accessibilityState={{ selected: tripStatus === choice }}
+                onPress={() => setTripStatus(choice)} style={[styles.chip,
+                  tripStatus === choice && styles.chipSelected]}>
+                <Text style={styles.chipText}>{choice === 'all' ? 'All' :
+                  choice === 'active' ? 'Ongoing' : 'Finished'}</Text>
+              </Pressable>
+            ))}
+          </View>
+          {tripBusy && <Text style={ui.label}>Searching trips…</Text>}
+          {!tripBusy && visibleTripRows.length === 0 && <Text style={ui.label}>No matching trips.</Text>}
+          {visibleTripRows.map((trip) => (
+            <Pressable key={trip.id} accessibilityRole="button"
+              onPress={() => switchScope('selected', trip)} style={styles.tripRow}>
+              <View style={{ flex: 1, gap: 3 }}>
+                <Text style={styles.strong} numberOfLines={1}>{trip.name || 'Unnamed trip'}</Text>
+                <Text style={ui.label}>{new Date(trip.createdAt).toLocaleDateString('en-PH')} ·
+                  {formatPhp(trip.spentMinor)} spent · {trip.status}</Text>
+              </View>
+              <AppIcon name="chevron-right" color={colors.primary} size={16} />
             </Pressable>
           ))}
-        </ScrollView>
+          {visibleTripNext && <Pressable accessibilityRole="button" onPress={() => { void moreTrips(); }}
+            disabled={tripBusy}><Text style={styles.link}>Load more trips</Text></Pressable>}
+        </Card>}
         <View style={styles.periodRow}>
           {periods.map((choice) => (
             <Pressable key={choice.id} accessibilityRole="button"
@@ -161,7 +348,7 @@ export default function InsightsScreen() {
         </View>
       </Card>
 
-      {selectedTrip && tripSummary && (
+      {selectedTrip && (
         <Card>
           <View style={styles.titleRow}>
             <Text style={styles.sectionTitle}>Budget health</Text>
@@ -288,12 +475,12 @@ export default function InsightsScreen() {
           <Text style={styles.sectionTitle}>Recent checkouts</Text>
           <Text style={styles.smallMuted}>{category ? 'Matching category share' : 'Completed purchases'}</Text>
         </View>
-        {report.recentCheckouts.length === 0 ? (
+        {visibleReceipts.length === 0 ? (
           <Text style={styles.empty}>No matching completed purchases in this period.</Text>
         ) : <>
-          {visibleCheckouts.map((checkout) => {
+          {visibleReceipts.map((checkout) => {
             const open = expandedCheckout === checkout.id;
-            const tripName = trips.find((trip) => trip.id === checkout.tripId)?.name || 'Unnamed trip';
+            const tripName = checkout.tripName || 'Unnamed trip';
             return (
               <View key={checkout.id} style={styles.checkoutWrapper}>
                 <Pressable accessibilityRole="button" accessibilityState={{ expanded: open }}
@@ -318,9 +505,9 @@ export default function InsightsScreen() {
               </View>
             );
           })}
-          {report.recentCheckouts.length > 3 && <Pressable accessibilityRole="button"
-            onPress={() => setShowMoreCheckouts(!showMoreCheckouts)}>
-            <Text style={styles.link}>{showMoreCheckouts ? 'Show fewer checkouts' : 'Show more checkouts'}</Text>
+          {visibleReceiptNext && <Pressable accessibilityRole="button" disabled={receiptBusy}
+            onPress={() => { void moreReceipts(); }}>
+            <Text style={styles.link}>{receiptBusy ? 'Loading…' : 'Load more checkouts'}</Text>
           </Pressable>}
         </>}
       </Card>
@@ -334,17 +521,20 @@ export default function InsightsScreen() {
           : budgets.map((trip) => (
             <Pressable key={trip.id} accessibilityRole="button"
               accessibilityLabel={'Explore ' + (trip.name || 'Unnamed trip')}
-              onPress={() => switchScope(trip.id)} style={styles.tripRow}>
+              onPress={() => switchScope('selected', trip as TripSummary)} style={styles.tripRow}>
               <View style={{ flex: 1, gap: 3 }}>
                 <Text numberOfLines={1} style={styles.strong}>{trip.name || 'Unnamed trip'}</Text>
                 <Text style={ui.label}>{formatPhp(trip.spentMinor)} of {formatPhp(trip.budgetMinor)} · {trip.checkoutCount} checkouts</Text>
-                {trip.overMinor > 0 && <Text style={[styles.smallMuted, { color: colors.danger }]}>
-                  Over by {formatPhp(trip.overMinor)}
+                {trip.spentMinor > trip.budgetMinor && <Text style={[styles.smallMuted, { color: colors.danger }]}>
+                  Over by {formatPhp(trip.spentMinor - trip.budgetMinor)}
                 </Text>}
               </View>
               <AppIcon name="chevron-right" size={17} color={colors.primary} />
             </Pressable>
           ))}
+        {cloudMode && <Pressable accessibilityRole="button" onPress={() => setPickerOpen(true)}>
+          <Text style={styles.link}>Search all trips</Text>
+        </Pressable>}
       </Card>
       <Text style={styles.footer}>Actual spending comes only from completed checkouts. Cart totals are estimates and are never counted as purchases.</Text>
     </Screen>
@@ -357,7 +547,7 @@ const makeStyles = (colors: Palette) => StyleSheet.create({
     borderWidth: 1, borderRadius: 14, justifyContent: 'center', alignItems: 'center' },
   filterSection: { gap: 9 },
   tinyHeading: { color: colors.muted, fontWeight: '900', fontSize: 10, letterSpacing: 1 },
-  chips: { gap: 7, paddingRight: 10 },
+  chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 7, paddingRight: 10 },
   chip: { borderWidth: 1, borderColor: colors.border, backgroundColor: colors.surface,
     paddingHorizontal: 13, paddingVertical: 9, borderRadius: 22, maxWidth: 180 },
   chipSelected: { borderColor: colors.primary, backgroundColor: colors.surfaceMuted },

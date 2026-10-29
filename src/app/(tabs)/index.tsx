@@ -13,7 +13,7 @@ export default function HomeScreen() {
   const ui = useUI();
   const { colors } = useAppTheme();
   const styles = makeStyles(colors);
-  const { budgetMinor, spentMinor, estimatedMinor, cart, purchases, activeTrip, cloudMode, loading, error, refresh } = useShop();
+  const { budgetMinor, spentMinor, estimatedMinor, cart, recentTripPurchases, activeTrip, cloudMode, loading, error, refresh } = useShop();
   const budget = getBudgetGuidance(budgetMinor, spentMinor, estimatedMinor);
   const actualRemaining = budget.actualRemainingMinor;
   const projectedRemaining = budget.projectedRemainingMinor;
@@ -136,7 +136,7 @@ export default function HomeScreen() {
         </Pressable>
       </View>
 
-      {purchases.filter((p) => p.tripId === activeTrip?.id).length === 0 ? (
+      {recentTripPurchases.length === 0 ? (
         <Card>
           <View style={styles.emptyRow}>
             <AppIcon name="shopping-bag" color={colors.primary} size={32} />
@@ -146,7 +146,7 @@ export default function HomeScreen() {
             </View>
           </View>
         </Card>
-      ) : purchases.filter((p) => p.tripId === activeTrip?.id).slice(0, 2).map((purchase) => (
+      ) : recentTripPurchases.map((purchase) => (
         <Card key={purchase.id}>
           <View style={[ui.row, { gap: 12 }]}>
             <ProductPhoto imagePath={purchase.items[0]?.imagePath}
