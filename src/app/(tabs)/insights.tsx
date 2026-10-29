@@ -50,13 +50,16 @@ export default function InsightsScreen() {
   const [tripRows, setTripRows] = useState<TripSummary[]>([]);
   const [tripNext, setTripNext] = useState<Cursor | null>(null);
   const [tripBusy, setTripBusy] = useState(false);
-  const [report, setReport] = useState<InsightsReport>(() => buildSpendingInsights([], null, '30d'));
+  const [loadedReport, setReport] = useState<InsightsReport>(() => buildSpendingInsights([], null, '30d'));
   const [receipts, setReceipts] = useState<Receipt[]>([]);
   const [receiptsNext, setReceiptsNext] = useState<Cursor | null>(null);
   const [receiptBusy, setReceiptBusy] = useState(false);
   const [overviewBusy, setOverviewBusy] = useState(false);
   const [overviewError, setOverviewError] = useState<string | null>(null);
   const [recentTripRows, setRecentTripRows] = useState<TripSummary[]>([]);
+  const [reportKey, setReportKey] = useState<string | null>(null);
+  const [tripLoadedUser, setTripLoadedUser] = useState<string | null>(null);
+  const [chosenTripOwner, setChosenTripOwner] = useState<string | null>(null);
   const [reloadKey, setReloadKey] = useState(0);
   const requestId = useRef(0);
 
@@ -66,9 +69,16 @@ export default function InsightsScreen() {
 
   const effectiveScope = scope === 'current' && !activeTrip ? 'all' : scope;
   const selectedTrip = effectiveScope === 'current' ? activeTrip :
-    effectiveScope === 'selected' ? chosenTrip : null;
+    effectiveScope === 'selected' && (!cloudMode || chosenTripOwner === userId) ? chosenTrip : null;
   const selectedTripId = selectedTrip?.id ?? null;
   const scopeLabel = selectedTrip?.name || (selectedTrip ? 'Unnamed trip' : 'All trips');
+  const currentReportKey = [userId, selectedTripId, period, category].join('|');
+  const report = cloudMode && reportKey !== currentReportKey
+    ? buildSpendingInsights([], selectedTripId, period, category) : loadedReport;
+  const ownsReport = !cloudMode || (userId !== null && reportKey === currentReportKey);
+  const visibleReceipts = ownsReport ? receipts : [];
+  const visibleReceiptNext = ownsReport ? receiptsNext : null;
+  const visibleTripRows = !cloudMode || (userId !== null && tripLoadedUser === userId) ? tripRows : [];
   const lifetimeSpent = effectiveScope === 'current' ? spentMinor :
     effectiveScope === 'selected' ? chosenTrip?.spentMinor ?? 0 : 0;
   const lifetimeRemaining = (selectedTrip?.budgetMinor ?? 0) - lifetimeSpent;
@@ -83,12 +93,14 @@ export default function InsightsScreen() {
     const seq = ++requestId.current;
     setOverviewBusy(true);
     setOverviewError(null);
+    setReportKey(null);
     setReceipts([]);
     setReceiptsNext(null);
     setReport(buildSpendingInsights([], selectedTripId, period, category));
     if (!cloudMode) {
       const value = buildSpendingInsights(purchases, selectedTripId, period, category);
       setReport(value);
+      setReportKey(currentReportKey);
       setReceipts(value.recentCheckouts.map((p) => ({
         id: p.id, tripId: p.tripId || '',
         tripName: trips.find((t) => t.id === p.tripId)?.name || null,
@@ -104,6 +116,7 @@ export default function InsightsScreen() {
       ]).then(([overview, page, latest]) => {
         if (!alive || seq !== requestId.current) return;
         setReport(overview);
+        setReportKey(currentReportKey);
         setReceipts(page.receipts);
         setReceiptsNext(page.next);
         setRecentTripRows(latest.trips);
@@ -117,6 +130,7 @@ export default function InsightsScreen() {
     } else {
       setOverviewBusy(false);
       setRecentTripRows([]);
+      setReportKey(null);
     }
     return () => { alive = false; requestId.current++; };
   }, [cloudMode, userId, selectedTripId, period, category, reloadKey, purchases, trips]);
@@ -129,6 +143,7 @@ export default function InsightsScreen() {
       const matching = trips.filter((t) =>
         (tripStatus === 'all' || t.status === tripStatus) &&
         (t.name || '').toLowerCase().includes(tripSearch.toLowerCase()));
+      setTripLoadedUser(userId);
       setTripRows(summarizeTripBudgets(matching, purchases).map((t) => ({
         ...t, status: t.status as TripSummary['status'], createdAt: trips.find((r) => r.id === t.id)?.createdAt || '',
         checkoutCount: t.checkoutCount,
@@ -139,16 +154,17 @@ export default function InsightsScreen() {
       void fetchTripPage(tripSearch, tripStatus, null, 12).then((page) => {
         if (!alive) return;
         setTripRows(page.trips); setTripNext(page.next);
+        setTripLoadedUser(userId);
       }).catch(() => { if (alive) setOverviewError('Could not search trips. Try again.'); })
         .finally(() => { if (alive) setTripBusy(false); });
     } else {
-      setTripRows([]); setTripBusy(false);
+      setTripRows([]); setTripLoadedUser(null); setTripBusy(false);
     }
     return () => { alive = false; };
   }, [pickerOpen, tripSearch, tripStatus, userId, cloudMode, trips, purchases]);
 
   async function moreTrips() {
-    if (!tripNext || tripBusy || !cloudMode) return;
+    if (!tripNext || tripBusy || !cloudMode || tripLoadedUser !== userId) return;
     setTripBusy(true);
     try {
       const page = await fetchTripPage(tripSearch, tripStatus, tripNext, 12);
@@ -159,11 +175,11 @@ export default function InsightsScreen() {
   }
 
   async function moreReceipts() {
-    if (!receiptsNext || receiptBusy || !cloudMode) return;
+    if (!visibleReceiptNext || receiptBusy || !cloudMode) return;
     const seq = requestId.current;
     setReceiptBusy(true);
     try {
-      const page = await fetchReceiptPage(selectedTripId, period, category, receiptsNext, 7);
+      const page = await fetchReceiptPage(selectedTripId, period, category, visibleReceiptNext, 7);
       if (seq !== requestId.current) return;
       setReceipts((prev) => [...prev, ...page.receipts]);
       setReceiptsNext(page.next);
@@ -173,7 +189,7 @@ export default function InsightsScreen() {
   }
 
   function switchScope(next: 'all' | 'current' | 'selected', trip?: TripSummary) {
-    if (trip) setChosenTrip(trip);
+    if (trip) { setChosenTrip(trip); setChosenTripOwner(userId); }
     setScope(next);
     setPickerOpen(false);
     setCategory(null);
@@ -181,7 +197,7 @@ export default function InsightsScreen() {
     setExpandedCheckout(null);
   }
 
-  const budgets = cloudMode ? recentTripRows : summarizeTripBudgets(trips, purchases);
+  const budgets = cloudMode ? (ownsReport ? recentTripRows : []) : summarizeTripBudgets(trips, purchases);
   const comparison = report.previousMinor === null
     ? 'Across all recorded checkouts'
     : report.previousMinor === 0
@@ -261,8 +277,8 @@ export default function InsightsScreen() {
             ))}
           </View>
           {tripBusy && <Text style={ui.label}>Searching trips…</Text>}
-          {!tripBusy && tripRows.length === 0 && <Text style={ui.label}>No matching trips.</Text>}
-          {tripRows.map((trip) => (
+          {!tripBusy && visibleTripRows.length === 0 && <Text style={ui.label}>No matching trips.</Text>}
+          {visibleTripRows.map((trip) => (
             <Pressable key={trip.id} accessibilityRole="button"
               onPress={() => switchScope('selected', trip)} style={styles.tripRow}>
               <View style={{ flex: 1, gap: 3 }}>
@@ -441,10 +457,10 @@ export default function InsightsScreen() {
           <Text style={styles.sectionTitle}>Recent checkouts</Text>
           <Text style={styles.smallMuted}>{category ? 'Matching category share' : 'Completed purchases'}</Text>
         </View>
-        {receipts.length === 0 ? (
+        {visibleReceipts.length === 0 ? (
           <Text style={styles.empty}>No matching completed purchases in this period.</Text>
         ) : <>
-          {receipts.map((checkout) => {
+          {visibleReceipts.map((checkout) => {
             const open = expandedCheckout === checkout.id;
             const tripName = checkout.tripName || 'Unnamed trip';
             return (
@@ -471,7 +487,7 @@ export default function InsightsScreen() {
               </View>
             );
           })}
-          {receiptsNext && <Pressable accessibilityRole="button" disabled={receiptBusy}
+          {visibleReceiptNext && <Pressable accessibilityRole="button" disabled={receiptBusy}
             onPress={() => { void moreReceipts(); }}>
             <Text style={styles.link}>{receiptBusy ? 'Loading…' : 'Load more checkouts'}</Text>
           </Pressable>}
