@@ -322,10 +322,10 @@ export function ShopProvider({ children }: { children: ReactNode }) {
         if (result.error) throw result.error;
       }
 
-      const { error: mutationError } = await client.from('cart_items').insert({
+      const { data: inserted, error: mutationError } = await client.from('cart_items').insert({
         user_id: userId, trip_id: tripId, name: draft.name, category: draft.category,
         quantity: 1, unit_price_minor: draft.unitPriceMinor, image_path: imagePath,
-      });
+      }).select('id, name, category, unit_price_minor, quantity, image_path').single();
       if (mutationError) {
         // Best-effort cleanup if upload worked but row insertion failed.
         // An existing historical image may also be referenced by prior purchase
@@ -335,7 +335,13 @@ export function ShopProvider({ children }: { children: ReactNode }) {
         }
         throw mutationError;
       }
-      await refresh();
+      if (!inserted) throw new Error('The newly added item could not be found.');
+      // A cart edit must not reload historical receipts or unrelated trips.
+      if (currentUserRef.current === userId) {
+        setCart((old) => [...old, {
+          ...toCartItem(inserted as CartRow), localUri: photo?.uri ?? null,
+        }]);
+      }
     });
   }
 
@@ -352,10 +358,14 @@ export function ShopProvider({ children }: { children: ReactNode }) {
     const client = supabase;
     if (!client || !userId || !tripId) throw new Error('Shopping session is not ready');
     await write(async () => {
-      const { error: mutationError } = await client.from('cart_items')
-        .update({ quantity }).eq('id', id).eq('trip_id', tripId).eq('user_id', userId);
+      const { data: updated, error: mutationError } = await client.from('cart_items')
+        .update({ quantity }).eq('id', id).eq('trip_id', tripId).eq('user_id', userId)
+        .select('quantity').single();
       if (mutationError) throw mutationError;
-      await refresh();
+      if (currentUserRef.current === userId && updated) {
+        setCart((old) => old.map((entry) => entry.id === id
+          ? { ...entry, quantity: Number(updated.quantity) } : entry));
+      }
     });
   }
 
@@ -370,7 +380,9 @@ export function ShopProvider({ children }: { children: ReactNode }) {
       const { error: mutationError } = await client.from('cart_items')
         .delete().eq('id', id).eq('trip_id', tripId).eq('user_id', userId);
       if (mutationError) throw mutationError;
-      await refresh();
+      if (currentUserRef.current === userId) {
+        setCart((old) => old.filter((entry) => entry.id !== id));
+      }
     });
   }
 
